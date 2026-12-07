@@ -1,13 +1,11 @@
 #' Converting vectors to data frames, and vice versa
 #'
 #' @description
-#' `enframe()` converts named atomic vectors or lists to one- or two-column
-#' data frames.
+#' `enframe()` converts named atomic vectors or lists to one- or two-column data frames.
 #' For a list, the result will be a nested tibble with a column of type `list`.
 #' For unnamed vectors, the natural sequence is used as name column.
 #'
-#' @param x A vector (for `enframe()`) or a data frame with one or two columns
-#'   (for `deframe()`).
+#' @param x A vector (for `enframe()`) or a data frame with one or two columns (for `deframe()`).
 #' @param name,value Names of the columns that store the names and values.
 #'   If `name` is `NULL`, a one-column tibble is returned; `value` cannot be `NULL`.
 #'
@@ -21,7 +19,7 @@
 #' enframe(list(one = 1, two = 2:3, three = 4:6))
 enframe <- function(x, name = "name", value = "value") {
   if (is.null(value)) {
-    cnd_signal(error_enframe_value_null())
+    abort_enframe_value_null()
   }
 
   if (is.null(x)) {
@@ -29,7 +27,7 @@ enframe <- function(x, name = "name", value = "value") {
   }
 
   if (!vec_is(x)) {
-    cnd_signal(error_enframe_must_be_vector(x))
+    abort_enframe_must_be_vector(x)
   }
 
   if (is.null(name)) {
@@ -42,15 +40,6 @@ enframe <- function(x, name = "name", value = "value") {
 
   names(df) <- c(name, value)
   new_tibble(df, nrow = vec_size(x))
-}
-
-vectbl_set_names <- function(x, names = NULL) {
-  # Work around https://github.com/r-lib/vctrs/issues/1419
-  if (inherits(x, "vctrs_rcrd")) {
-    # A rcrd can't have names?
-    return(x)
-  }
-  vec_set_names(x, names)
 }
 
 #' @rdname enframe
@@ -76,12 +65,17 @@ deframe <- function(x) {
   vectbl_set_names(value, as.character(name))
 }
 
-error_enframe_value_null <- function() {
-  tibble_error("`value` can't be NULL.")
+abort_enframe_value_null <- function(call = caller_env()) {
+  tibble_abort(call = call, "`value` can't be NULL.")
 }
 
-error_enframe_must_be_vector <- function(x) {
-  tibble_error(paste0(
-    "The `x` argument to `enframe()` must be a vector, not ", class(x)[[1]], "."
-  ))
+abort_enframe_must_be_vector <- function(x, call = caller_env()) {
+  tibble_abort(
+    call = call,
+    paste0(
+      "The `x` argument to `enframe()` must be a vector, not ",
+      class(x)[[1]],
+      "."
+    )
+  )
 }

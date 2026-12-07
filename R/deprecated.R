@@ -22,8 +22,12 @@ data_frame <- function(...) {
 #' @keywords internal
 #' @rdname deprecated
 tibble_ <- function(xs) {
-  deprecate_soft("2.0.0", "tibble_()", "tibble()",
-    details = '`tibble()` supports dynamic dots, see `?"dyn-dots"`.')
+  deprecate_soft(
+    "2.0.0",
+    "tibble_()",
+    "tibble()",
+    details = '`tibble()` supports dynamic dots, see `?"dyn-dots"`.'
+  )
 
   xs <- compat_lazy_dots(xs, caller_env())
   tibble(!!!xs)
@@ -32,32 +36,37 @@ tibble_ <- function(xs) {
 #' @export
 #' @rdname deprecated
 data_frame_ <- function(xs) {
-  deprecate_soft("2.0.0", "data_frame_()", "tibble()",
-    details = '`tibble()` supports dynamic dots, see `?"dyn-dots"`.')
-
-  xs <- compat_lazy_dots(xs, caller_env())
-  tibble(!!!xs)
+  deprecate_stop(
+    "2.0.0",
+    "data_frame_()",
+    "tibble()",
+    details = '`tibble()` supports dynamic dots, see `?"dyn-dots"`.'
+  )
 }
 
 #' @export
 #' @rdname deprecated
 lst_ <- function(xs) {
-  deprecate_soft("2.0.0", "lst_()", "lst()",
-    details = '`lst()` supports dynamic dots, see `?"dyn-dots"`.')
-
-  xs <- compat_lazy_dots(xs, caller_env())
-  lst(!!!xs)
+  deprecate_stop(
+    "2.0.0",
+    "lst_()",
+    "lst()",
+    details = '`lst()` supports dynamic dots, see `?"dyn-dots"`.'
+  )
 }
 
 #' @description
-#' Use [as_tibble()] instead of `as_data_frame()` or `as.tibble()`, but mind the
-#' new signature and semantics.
+#' Use [as_tibble()] instead of `as_data_frame()` or `as.tibble()`,
+#' but mind the new signature and semantics.
 #'
 #' @export
 #' @rdname deprecated
 as_data_frame <- function(x, ...) {
-  deprecate_warn("2.0.0", "as_data_frame()", "as_tibble()",
-    details = "The signature and semantics have changed, see `?as_tibble`.")
+  deprecate_warn(
+    "2.0.0",
+    "as_data_frame()",
+    details = "Please use `as_tibble()` (with slightly different semantics) to convert to a tibble, or `as.data.frame()` to convert to a data frame."
+  )
 
   as_tibble(x, ...)
 }
@@ -65,8 +74,12 @@ as_data_frame <- function(x, ...) {
 #' @export
 #' @rdname deprecated
 as.tibble <- function(x, ...) {
-  deprecate_warn("2.0.0", "as.tibble()", "as_tibble()",
-    details = "The signature and semantics have changed, see `?as_tibble`.")
+  deprecate_warn(
+    "2.0.0",
+    "as.tibble()",
+    "as_tibble()",
+    details = "The signature and semantics have changed, see `?as_tibble`."
+  )
 
   as_tibble(x, ...)
 }
@@ -76,9 +89,7 @@ as.tibble <- function(x, ...) {
 #' @export
 #' @rdname deprecated
 frame_data <- function(...) {
-  deprecate_soft("2.0.0", "frame_data()", "tribble()")
-
-  tribble(...)
+  deprecate_stop("2.0.0", "frame_data()", "tribble()")
 }
 
 #' Name repair
