@@ -16,21 +16,27 @@ test_that("pluralise leaves alone parentheses / square brackets that have spaces
 
 test_that("pluralise_msg works correctly", {
   expect_identical(pluralise_msg("[an ]index(es) ", c("x")), "an index `x`")
-  expect_identical(pluralise_msg("[an ]index(es) ", c("x", "y")), "indexes `x`, `y`")
-  expect_identical(pluralise_msg("[an ]index(es) ", c(-4, -5)), "indexes -4, -5")
+  expect_identical(
+    pluralise_msg("[an ]index(es) ", c("x", "y")),
+    "indexes `x`, `y`"
+  )
+  expect_identical(
+    pluralise_msg("[an ]index(es) ", c(-4, -5)),
+    "indexes -4, -5"
+  )
 })
 
 test_that("output test", {
   expect_snapshot({
     "# Problems"
-    writeLines(problems("header", c("item 1", "item 2")))
-    writeLines(problems("header", LETTERS))
-    writeLines(problems("header", 1:6))
+    writeLines(format_error_bullets(problems("header", c("item 1", "item 2"))))
+    writeLines(format_error_bullets(problems("header", LETTERS)))
+    writeLines(format_error_bullets(problems("header", as.character(1:6))))
 
     "# Bullets"
-    writeLines(bullets("header", c("item 1", "item 2")))
-    writeLines(bullets("header", LETTERS))
-    writeLines(bullets("header", 1:6))
+    writeLines(format_error_bullets(bullets("header", c("item 1", "item 2"))))
+    writeLines(format_error_bullets(bullets("header", LETTERS)))
+    writeLines(format_error_bullets(bullets("header", as.character(1:6))))
 
     "# Commas"
     commas("1")

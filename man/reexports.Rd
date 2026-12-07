@@ -7,7 +7,6 @@
 \alias{has_name}
 \alias{\%>\%}
 \alias{tbl_sum}
-\alias{dim_desc}
 \alias{obj_sum}
 \alias{type_sum}
 \alias{size_sum}
@@ -18,10 +17,10 @@ These objects are imported from other packages. Follow the links
 below to see their documentation.
 
 \describe{
-  \item{magrittr}{\code{\link[magrittr:pipe]{\%>\%}}}
+  \item{magrittr}{\code{\link[magrittr:\%>\%]{\%>\%}}}
 
-  \item{pillar}{\code{\link[pillar]{dim_desc}}, \code{\link[pillar]{glimpse}}, \code{\link[pillar:type_sum]{obj_sum}}, \code{\link[pillar:type_sum]{size_sum}}, \code{\link[pillar]{tbl_sum}}, \code{\link[pillar]{type_sum}}}
+  \item{pillar}{\code{\link[pillar:glimpse]{glimpse()}}, \code{\link[pillar:obj_sum]{obj_sum()}}, \code{\link[pillar:size_sum]{size_sum()}}, \code{\link[pillar:tbl_sum]{tbl_sum()}}, \code{\link[pillar:type_sum]{type_sum()}}}
 
-  \item{rlang}{\code{\link[rlang]{has_name}}}
+  \item{rlang}{\code{\link[rlang:has_name]{has_name()}}}
 }}
 
