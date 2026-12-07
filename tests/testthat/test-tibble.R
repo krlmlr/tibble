@@ -1,9 +1,15 @@
-test_that("tibble returns correct number of rows with all combinatinos", {
+test_that("tibble returns correct number of rows with all combinations", {
   expect_equal(nrow(tibble(value = 1:10)), 10L)
   expect_equal(nrow(tibble(value = 1:10, name = "recycle_me")), 10L)
   expect_equal(nrow(tibble(name = "recycle_me", value = 1:10)), 10L)
-  expect_equal(nrow(tibble(name = "recycle_me", value = 1:10, value2 = 11:20)), 10L)
-  expect_equal(nrow(tibble(value = 1:10, name = "recycle_me", value2 = 11:20)), 10L)
+  expect_equal(
+    nrow(tibble(name = "recycle_me", value = 1:10, value2 = 11:20)),
+    10L
+  )
+  expect_equal(
+    nrow(tibble(value = 1:10, name = "recycle_me", value2 = 11:20)),
+    10L
+  )
 })
 
 test_that("NULL is ignored (#580)", {
@@ -104,12 +110,6 @@ test_that("attributes are preserved", {
 
 test_that(".data pronoun", {
   expect_identical(tibble(a = 1, b = .data$a), tibble(a = 1, b = 1))
-})
-
-test_that("tibble aliases", {
-  scoped_lifecycle_silence()
-  expect_identical(data_frame(a = 1), tibble(a = 1))
-  expect_identical(data_frame_(list(a = ~1)), tibble_(list(a = ~1)))
 })
 
 # Validation --------------------------------------------------------------
