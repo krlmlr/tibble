@@ -60,11 +60,13 @@ dplyr_vec_data <- function(x) {
 }
 
 # Until vctrs::new_data_frame() forwards row names automatically
-dplyr_new_data_frame <- function(x = data.frame(),
-                                 n = NULL,
-                                 ...,
-                                 row.names = NULL,
-                                 class = NULL) {
+dplyr_new_data_frame <- function(
+  x = data.frame(),
+  n = NULL,
+  ...,
+  row.names = NULL,
+  class = NULL
+) {
   row.names <- row.names %||% .row_names_info(x, type = 0L)
 
   new_data_frame(
