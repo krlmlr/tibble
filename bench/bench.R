@@ -46,8 +46,8 @@ pruned %>%
   mutate(mean_value = mean(value)) %>%
   ungroup() %>%
   mutate(norm_value = value / mean_value) %>%
-  ggplot(aes(x = id, y = norm_value, group = name)) %>% +
-  geom_line() %>% +
-  facet_wrap(vars(os, file)) %>% +
-  scale_y_log10() %>%
+  ggplot(aes(x = id, y = norm_value, group = name)) %>%
+  +geom_line() %>%
+  +facet_wrap(vars(os, file)) %>%
+  +scale_y_log10() %>%
   plotly::ggplotly()
