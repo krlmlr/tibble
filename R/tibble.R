@@ -239,13 +239,17 @@ tibble_quos <- function(
   mask <- new_data_mask_with_data(env)
 
   first_size <- .rows
+  # Only numeric values are checked here.
+  # A non-numeric value that compares equal to one, such as `TRUE`,
+  # has always been overridden by the size of the first longer column,
+  # rejecting it would break code that works today.
   if (
-    !is.null(first_size) &&
-      (!is.numeric(first_size) ||
-        length(first_size) != 1 ||
+    is.numeric(first_size) &&
+      (length(first_size) != 1 ||
         is.na(first_size) ||
         first_size < 0 ||
-        first_size != trunc(first_size))
+        first_size != trunc(first_size) ||
+        first_size >= 2147483648)
   ) {
     abort_bad_rows_arg(first_size, call = call)
   }
@@ -402,7 +406,7 @@ abort_bad_rows_arg <- function(rows, call = caller_env()) {
   tibble_abort(
     call = call,
     problems(
-      "`.rows` must be `NULL` or a single nonnegative whole number.",
+      "`.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.",
       paste0("`.rows` is ", deparse(rows)[[1]], ".")
     )
   )
