@@ -2,9 +2,22 @@
 % Please edit documentation in R/pillar.R
 \name{num}
 \alias{num}
+\alias{set_num_opts}
 \title{Format a numeric vector}
 \usage{
 num(
+  x,
+  ...,
+  sigfig = NULL,
+  digits = NULL,
+  label = NULL,
+  scale = NULL,
+  notation = c("fit", "dec", "sci", "eng", "si"),
+  fixed_exponent = NULL,
+  extra_sigfig = NULL
+)
+
+set_num_opts(
   x,
   ...,
   sigfig = NULL,
@@ -21,7 +34,8 @@ num(
 
 \item{...}{These dots are for future extensions and must be empty.}
 
-\item{sigfig}{Define the number of significant digits to show. Must be one or greater.
+\item{sigfig}{Define the number of significant digits to show.
+Must be one or greater.
 The \code{"pillar.sigfig"} \link[pillar:pillar_options]{option} is not consulted.
 Can't be combined with \code{digits}.}
 
@@ -40,12 +54,11 @@ Must be combined with \code{label}.}
 
 \item{notation}{One of \code{"fit"}, \code{"dec"}, \code{"sci"}, \code{"eng"}, or \code{"si"}.
 \itemize{
-\item \code{"fit"}: Use decimal notation if it fits and if it consumes 13 digits or less,
-otherwise use scientific notation. (The default for numeric pillars.)
+\item \code{"fit"}: Use decimal notation if it fits and if it consumes 13 digits or less, otherwise use scientific notation.
+(The default for numeric pillars.)
 \item \code{"dec"}: Use decimal notation, regardless of width.
 \item \code{"sci"}: Use scientific notation.
-\item \code{"eng"}: Use engineering notation, i.e. scientific notation
-using exponents that are a multiple of three.
+\item \code{"eng"}: Use engineering notation, i.e. scientific notation using exponents that are a multiple of three.
 \item \code{"si"}: Use SI notation, prefixes between \code{1e-24} and \code{1e24} are supported.
 }}
 
@@ -53,23 +66,24 @@ using exponents that are a multiple of three.
 \code{-Inf} uses the smallest, \code{+Inf} the largest fixed_exponent present in the data.
 The default is to use varying exponents.}
 
-\item{extra_sigfig}{If \code{TRUE}, increase the number of significant digits if the data consists of
-numbers of the same magnitude with subtle differences.}
+\item{extra_sigfig}{If \code{TRUE}, increase the number of significant digits
+if the data consists of numbers of the same magnitude with subtle differences.}
 }
 \description{
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
 
-Constructs a numeric vector that can be formatted with predefined
-significant digits, or with a maximum or fixed number of digits
-after the decimal point.
-Scaling is supported, as well as forcing a decimal, scientific
-or engineering notation.
+Constructs a numeric vector that can be formatted with predefined significant digits,
+or with a maximum or fixed number of digits after the decimal point.
+Scaling is supported, as well as forcing a decimal, scientific or engineering notation.
 If a label is given, it is shown in the header of a column.
 
 The formatting is applied when the vector is printed or formatted,
 and also in a tibble column.
 The formatting annotation and the class survives most arithmetic transformations,
 the most notable exceptions are \code{\link[=var]{var()}} and \code{\link[=sd]{sd()}}.
+
+\code{set_num_opts()} adds formatting options to an arbitrary numeric vector,
+useful for composing with other types.
 }
 \examples{
 # Display as a vector
@@ -84,7 +98,7 @@ tibble(
 
 # Maximum digits after the decimal points
 tibble(
-  x0 = num(9:11 * 100 + 0.5, digits =  0),
+  x0 = num(9:11 * 100 + 0.5, digits = 0),
   x1 = num(9:11 * 100 + 0.5, digits = -1),
   x2 = num(9:11 * 100 + 0.5, digits = -2),
 )
@@ -99,8 +113,8 @@ tibble(
 # Scale
 tibble(
   small  = num(9:11 / 1000 + 0.00005, label = "\%", scale = 100),
-  medium = num(9:11 /  100 + 0.0005 , label = "\%", scale = 100),
-  large  = num(9:11 /   10 + 0.005  , label = "\%", scale = 100)
+  medium = num(9:11 / 100 + 0.0005, label = "\%", scale = 100),
+  large  = num(9:11 / 10 + 0.005, label = "\%", scale = 100)
 )
 
 # Notation
@@ -115,7 +129,7 @@ tibble(
 tibble(
   scimin = num(10^(-7:6) * 123, notation = "sci", fixed_exponent = -Inf),
   engmin = num(10^(-7:6) * 123, notation = "eng", fixed_exponent = -Inf),
-  simin  = num(10^(-7:6) * 123, notation = "si",  fixed_exponent = -Inf)
+  simin  = num(10^(-7:6) * 123, notation = "si", fixed_exponent = -Inf)
 )
 
 tibble(
@@ -133,7 +147,7 @@ tibble(
 )
 }
 \seealso{
-Other vector classes: 
-\code{\link{char}()}
+Other vector classes:
+\code{\link[=char]{char()}}
 }
 \concept{vector classes}
