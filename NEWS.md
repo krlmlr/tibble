@@ -1,17 +1,506 @@
-<!-- NEWS.md is maintained by https://cynkra.github.io/fledge, do not edit -->
+<!-- NEWS.md is maintained by https://fledge.cynkra.com, contributors should not edit this file -->
 
-# tibble 3.1.8.9001
+# tibble 3.3.1.9034
 
 ## Chore
 
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/46986997549
+
+
+# tibble 3.3.1.9033
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/45791790253
+
+
+# tibble 3.3.1.9032
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/38014199307
+
+
+# tibble 3.3.1.9031
+
+## Continuous integration
+
+- Run coverage checks after pkgdown push.
+
+## Documentation
+
+- Autolink the inline code in the README's prose (@krlmlr, #1702).
+
+## Uncategorized
+
+- Feat(ci): Render `README.md` and `index.md` in CI (cynkra/cynkratemplate#118).
+
+
+# tibble 3.3.1.9030
+
+- Refactor(ci): Serve the revdep scripts with the actions instead of copying them (cynkra/cynkratemplate#149).
+
+- Feat(ci): Report coverage on pull requests from this repository (cynkra/cynkratemplate#146).
+
+- Ci: Bound every job with `timeout-minutes` (cynkra/cynkratemplate#144).
+
+- Fix(revdep2): Let a slice with no packages check nothing instead of failing (cynkra/cynkratemplate#150).
+
+- Feat: Build a binary package in every check job and share it as an artifact (cynkra/cynkratemplate#141).
+
+- Fix(ci): Collect the fleet's workflow fixes after the move to central actions (cynkra/cynkratemplate#139).
+
+
+# tibble 3.3.1.9029
+
+## Chore
+
+- Update `@rstudio.com` author emails to `@posit.co` (@krlmlr, #1699).
+
+## Documentation
+
+- Adopt the shared README rendering configuration (@krlmlr, #1700).
+
+
+# tibble 3.3.1.9028
+
+## Chore
+
+- Remove Copilot setup steps.
+
+## Uncategorized
+
+- Refactor(ci): Serve the actions from this repository instead of copying them (cynkra/cynkratemplate#121).
+
+- Refactor(ci): Move every script out of the workflows and into a named action (cynkra/cynkratemplate#120).
+
+- Refactor(ci): Make an action of what the workflows say more than once.
+
+- Refactor(ci): Move every script that could change out of the workflows.
+
+- Refactor(ci): Extract the last three scripts, which only a named action can hold.
+
+- Fix(ci): Keep the raw name expression out of the running job's step list (cynkra/cynkratemplate#119).
+
+- Fix(fledge): Push the bump to the default branch wherever that is allowed (cynkra/cynkratemplate#117).
+
+- Fix(ci): Exempt deprecation warnings from the roxygenize warning gate (cynkra/cynkratemplate#114).
+
+
+# tibble 3.3.1.9027
+
+## Features
+
+### ci
+
+- Align the `revdep2`, `revdep4` and `revdepx` subsystems with `rigraph`.
+
+## Continuous integration
+
+- Survive an archived CRAN package, cache revdep compiles (@krlmlr, #1698).
+
+## Uncategorized
+
+- Ci: Fail the roxygenize step on roxygen2 warnings (#111).
+
+
+# tibble 3.3.1.9026
+
+## Bug fixes
+
+### ci
+
+- Backport kit fixes from `rigraph`, `duckdb-r` and `dm`.
+
+
+# tibble 3.3.1.9025
+
+## Continuous integration
+
+- Wrap the commit status update into an action.
+
+- Route ccache through one-word compiler wrappers on Unix.
+
+- Name every step and restore the log entry `setup-pandoc` swallows.
+
+
+# tibble 3.3.1.9024
+
+## Continuous integration
+
+- Add sharded `revdep2` workflow.
+
+## Uncategorized
+
+- Ci: Harden `workflow_run` workflows against untrusted pull requests (#106).
+
+- Ci: Pin third-party actions to commits and let Renovate keep them pinned (#105).
+
+
+# tibble 3.3.1.9023
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/30974941843
+
+## Continuous integration
+
+- Remove unused pr-commands workflow.
+
+## Uncategorized
+
+- Ci: Give every workflow and job an explicit `permissions` block (#103).
+
+- Ci: Pass workflow context through the environment, not into script text (#102).
+
+- Ci: Add a Windows arm64 (`windows-11-arm`) check on R-release (#99).
+
+
+# tibble 3.3.1.9022
+
+- Ci: Run all smoke-test checks even when one fails (#97).
+
+- Ci: Apply matrix `env` vars in the workflow, not in custom actions (#95).
+
+- Ci: Link the responsible workflow run in snapshot update PRs (#96).
+
+
+# tibble 3.3.1.9021
+
+## Continuous integration
+
+- Lock down `format-suggest` egress (audit → block).
+
+
+# tibble 3.3.1.9020
+
+## Bug fixes
+
+- Replace deprecated `.Names` in `structure()` test call.
+
+  R-devel deprecated the special `structure()` argument `.Names`, so the
+  `new_tibble()` test in `test-new.R` triggered both a runtime
+  `.Deprecated()` warning and a "checking R code for possible problems"
+  NOTE ("Found calls to structure() using deprecated special names"),
+  failing R CMD check on R-devel. Use `names` instead, which is
+  behavior-identical across all R versions.
+
+  Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_016BRYo2D5L4wpgaTFTHH2B7
+
+### ci
+
+- Emit empty package matrix when there are no (rev)deps.
+
+## Uncategorized
+
+- Ci: Harden `format-suggest` against `pull_request_target` pwn requests (#93).
+
+
+# tibble 3.3.1.9019
+
+## Continuous integration
+
+- Run on Ubuntu 26.04.
+
+- Align workflows with template.
+
+
+# tibble 3.3.1.9018
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/28496628711
+
+
+# tibble 3.3.1.9017
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/27861831868
+
+
+# tibble 3.3.1.9016
+
+## Continuous integration
+
+- Update ccache-action reference.
+
+- Bump action version.
+
+
+# tibble 3.3.1.9015
+
+- Ci: Unify fledge.yaml across cynkratemplate and fledge (#86).
+
+
+# tibble 3.3.1.9014
+
+## Chore
+
+- Add ccache to `.gitignore` and `.Rbuildignore`.
+
+## Continuous integration
+
+- Create snapshot update PR against correct branch.
+
+- Add reference to `/apply-patch` workflow in commit message.
+
+- Clarify rationale for not deploying on schedule.
+
+
+# tibble 3.3.1.9013
+
+## Continuous integration
+
+- Only run fledge on pushes to main.
+
+
+# tibble 3.3.1.9012
+
+## Continuous integration
+
+- Tweak fledge workflow and ccache action.
+
+- Cosmetics.
+
+- Bump action versions.
+
+- Install clang-format-21.
+
+- Align fledge workflow.
+
+- Harmonize.
+
+
+# tibble 3.3.1.9011
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/25270192916
+
+
+# tibble 3.3.1.9010
+
+## Chore
+
+- Avoid import message on R-devel.
+
+
+# tibble 3.3.1.9009
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/23228147975
+
+
+# tibble 3.3.1.9008
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/22985467365
+
+
+# tibble 3.3.1.9007
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/22935377852
+
+
+# tibble 3.3.1.9006
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/22791024815
+
+
+# tibble 3.3.1.9005
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/22747846410
+
+
+# tibble 3.3.1.9004
+
+## Chore
+
+- Remove unused `pairlist_shallow_copy()` (#1692).
+
+
+# tibble 3.3.1.9003
+
+## Documentation
+
+- Fix typos across repository (#1685, #1691).
+
+
+# tibble 3.3.1.9002
+
+## Continuous integration
+
+- Fix comment (#1690).
+
+- Tweaks (#1689).
+
+
+# tibble 3.3.1.9001
+
+- Merge branch 'cran-3.3.1'.
+
+
+# tibble 3.3.1.9000
+
+## fledge
+
+- CRAN release v3.3.1 (#1687).
+
+
+# tibble 3.3.1
+
+## Chore
+
+- Remove deprecated `vctrs::partial_factor()` and `vctrs::partial_frame()` references (#1678, #1680).
+
+- Avoid use of `SET_OBJECT()`, `ATTRIB()` and `SET_ATTRIB()` (#1671).
+
+- Spring Cleaning (@Layalchristine24, #1643, #1644).
+
+- Use Quarto-style formatting in vignettes.
+
+## Documentation
+
+- Posit as copyright holder.
+
+
+# tibble 3.3.0
+
+## Bug fixes
+
+- Subset tibble with `"0"` for row index (@eitsupi, #1636, #1637).
+
+- `new_tibble()` and `as_tibble()` support attributes named `"n"` and `"x"` (#1573, #1574).
+
+## Features
+
+- Support new vctrs `.name_repair` options: `unique_quiet`, `universal_quiet` (@andreranza, #1549, #1625).
+
+- Rework `view()` to better work with RStudio and Positron (@DavisVaughan, #1551, #1603).
+
+- `as_tibble()` calls `as.data.frame()` for objects that are not subclasses of `"tbl_df"` (@TimTaylor, #1556, #1557).
+
+## Documentation
+
+- Update comparison between tibble and data.frame (@olivroy, #1567).
+
+- Use pak for installing dev version in README (@luisDVA, #1600).
+
+- Document that `...` must be empty in `print.tbl_df()`.
+
+- Request to not edit `NEWS.md`.
+
+- Fix rendering if suggested packages are missing.
+
+- Alt text (@maelle, #1528, #1539).
+
+## Testing
+
+- Skip tests if packages are missing.
+
+- Override `::` to avoid failures in tests without suggested packages.
+
+
+# tibble 3.2.1
+
+## Internal
+
+- Use symbol instead of string in `.Call()`.
+
+
+# tibble 3.2.0
+
+## Features
+
+- Accurate location of the source of an error in error messages (#1379, #1065, #1508).
+
+- `as_data_frame()` now also refers to `as.data.frame()` in its deprecation message (#1149, #1506).
+
+## Breaking changes
+
+- Deprecated functions and arguments where we could not detect usage by other CRAN packages (#1515):
+
+    - `data_frame_()`, `lst_()`, `frame_data()`
+
+    - `as_tibble(validate = )`, `as_tibble(NULL)`, `new_tibble(subclass = )`
+
+    - `add_row()` and `add_column()` for non-data-frame input
+
+    - `add_column()` for input with non-unique names
+
+    - corner cases for `tbl[[x]]`
+
+- Breaking change: Remove `knit_print.trunc_mat()` method (#1516).
+
+- Forward `trunc_mat()` to new-style pillar methods (#1517).
+
+## Bug fixes
+
+- Allow `glue()` and other classed characters for subassignment (#1150, #1503).
+
+## Performance
+
+- Reduce overhead of single-column subset assignment (#1363).
+
+## Documentation
+
+- New `vignette("extending")` (#275, #1512).
+
+- Minor updates (#1151, #1070, #1512, #1485).
+
+- Update example for `nrow` argument to `new_tibble()` (@heavywatal, #1394).
+
+- Fix display of mermaid diagrams in `vignette("formats")` (@maelle, #1497, #1498).
+
+- Remove ANSI escapes from invariants article on pkgdown (#1374).
+
+## Internal
+
 - Require vctrs >= 0.4.1 and pillar >= 1.8.1
+
+- Use cli for formatting conditions (#1387).
+
+- Use `vec_as_location(missing = "error")` for better error messages (#741, #1511).
+
+- Remove compatibility code for RSDA package which is broken anyway due to other changes (#923, #1509).
 
 - Skip tests if suggested packages not available (#1246, @MichaelChirico).
 
-
-# tibble 3.1.8.9000
-
-- Internal changes only.
+- Remove obsolete tests (#1513).
 
 
 # tibble 3.1.8
@@ -84,7 +573,7 @@
 
 ## Bug fixes
 
-- `tbl[row, col] <- rhs` treats an all-`NA` logical vector as a missing value both for existing data (#773) and for the right-hand side value (#868). This means that a column initialized with `NA` (of type `logical`) will change its type when a row is updated to a value of a different type. 
+- `tbl[row, col] <- rhs` treats an all-`NA` logical vector as a missing value both for existing data (#773) and for the right-hand side value (#868). This means that a column initialized with `NA` (of type `logical`) will change its type when a row is updated to a value of a different type.
 - `[[<-()` supports symbols (#893).
 
 ## Features
@@ -761,7 +1250,7 @@ Follow-up release.
 
 - The `.Dim` attribute is silently stripped from columns that are 1d matrices (#84).
 - Converting a tibble without row names to a regular data frame does not add explicit row names.
-- `as_tibble.data.frame()` preserves attributes, and uses `as_tibble.list()` to calling overriden methods which may lead to endless recursion.
+- `as_tibble.data.frame()` preserves attributes, and uses `as_tibble.list()` to calling overridden methods which may lead to endless recursion.
 
 
 ## New features
