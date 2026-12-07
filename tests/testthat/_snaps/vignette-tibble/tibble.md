@@ -180,7 +180,7 @@ df2 <- tibble(x = 1:3, y = 3:1)
 class(df2[, 1:2])
 #> [1] "tbl_df"     "tbl"        "data.frame"
 class(df2[, 1])
-#> [1] "tbl_df"     "tbl"        "data.frame"
+#> [1] "integer"
 ```
 
 To extract a single column use `[[` or `$`:
@@ -204,8 +204,7 @@ df$a
 
 df2 <- tibble(abc = 1)
 df2$a
-#> Warning: Unknown or uninitialised column: `a`.
-#> NULL
+#> [1] 1
 ```
 
 However, tibbles respect the `drop` argument if it is provided:
@@ -235,7 +234,7 @@ rownames(tbl) <- letters[1:3]
 rownames(tbl)
 #> [1] "a" "b" "c"
 rownames(tbl[1, ])
-#> [1] "1"
+#> NULL
 ```
 
 See `vignette("invariants")` for a detailed comparison between tibbles and data frames.
