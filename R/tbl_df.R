@@ -165,20 +165,24 @@ tbl_cbind <- function(...) {
 }
 
 #' @rawNamespace if (getRversion() >= "4.0.0") S3method(rbind, tbl_df)
-if (getRversion() >= "4.0.0") rbind.tbl_df <- function(...) {
-  if (tibble_options$rbind_base()) {
-    NextMethod("rbind")
-  } else {
-    tbl_rbind(...)
+if (getRversion() >= "4.0.0") {
+  rbind.tbl_df <- function(...) {
+    if (tibble_options$rbind_base()) {
+      NextMethod("rbind")
+    } else {
+      tbl_rbind(...)
+    }
   }
 }
 
 #' @rawNamespace if (getRversion() >= "4.0.0") S3method(cbind, tbl_df)
-if (getRversion() >= "4.0.0") cbind.tbl_df <- function(...) {
-  if (tibble_options$cbind_base()) {
-    NextMethod("cbind")
-  } else {
-    tbl_cbind(...)
+if (getRversion() >= "4.0.0") {
+  cbind.tbl_df <- function(...) {
+    if (tibble_options$cbind_base()) {
+      NextMethod("cbind")
+    } else {
+      tbl_cbind(...)
+    }
   }
 }
 
