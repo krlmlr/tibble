@@ -54,7 +54,8 @@ SEXP tbl_subassign_col(SEXP x, SEXP j_, SEXP value) {
 
   R_xlen_t n_xo = j_max - n_old;
 
-  // For each target element, position of source element in the x or value vectors
+  // For each target element, position of source element in the x or value
+  // vectors
   R_xlen_t* xo_src_idx = (R_xlen_t*)R_alloc(n_xo, sizeof(R_xlen_t));
   bool* xo_is_value = (bool*)R_alloc(n_xo, sizeof(bool));
 
@@ -76,10 +77,10 @@ SEXP tbl_subassign_col(SEXP x, SEXP j_, SEXP value) {
   }
 
   // Allocate output vector and output names with final size
-  SEXP xo = Rf_allocVector(VECSXP, n_xo);
+  SEXP xo = PROTECT(Rf_allocVector(VECSXP, n_xo));
   Rf_copyMostAttrib(x, xo);
 
-  SEXP xo_names = Rf_allocVector(STRSXP, n_xo);
+  SEXP xo_names = PROTECT(Rf_allocVector(STRSXP, n_xo));
   SEXP j_names = Rf_getAttrib(j_, R_NamesSymbol);
   SEXP x_names = Rf_getAttrib(x, R_NamesSymbol);
 
@@ -91,7 +92,11 @@ SEXP tbl_subassign_col(SEXP x, SEXP j_, SEXP value) {
       SET_STRING_ELT(xo_names, xo_idx, STRING_ELT(j_names, x_idx));
     } else {
       if (x_idx >= n_x) {
-        Rf_error("Internal: tbl_subassign_col: x_j >= n_x, %d >= %d", x_idx, n_x);
+        Rf_error(
+          "Internal: tbl_subassign_col: x_j >= n_x, %td >= %td",
+          x_idx,
+          n_x
+        );
       }
       SET_VECTOR_ELT(xo, xo_idx, VECTOR_ELT(x, x_idx));
       SET_STRING_ELT(xo_names, xo_idx, STRING_ELT(x_names, x_idx));
@@ -109,6 +114,7 @@ SEXP tbl_subassign_col(SEXP x, SEXP j_, SEXP value) {
   new_row_names[1] = -nrow;
   Rf_setAttrib(xo, R_RowNamesSymbol, new_row_names_);
 
+  UNPROTECT(2);
   return xo;
 }
 
