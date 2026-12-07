@@ -72,7 +72,9 @@
       foo[c(1:3, NA)]
     Condition
       Error in `foo[c(1:3, NA)]`:
-      ! Can't use NA as column index with `[` at position 4.
+      ! Can't subset columns with `c(1:3, NA)`.
+      x Subscript `c(1:3, NA)` can't contain missing values.
+      x It has a missing value at location 4.
     Code
       foo[as.matrix(1)]
     Condition
@@ -95,7 +97,7 @@
     Condition
       Error in `foo[foo]`:
       ! Can't subset columns with `foo`.
-      x `foo` must be logical, numeric, or character, not a <tbl_df/tbl/data.frame> object.
+      x `foo` must be logical, numeric, or character, not a <tbl_df> object.
     Code
       # # [.tbl_df is careful about row indexes
       foo <- tibble(x = 1:3, y = 1:3, z = 1:3)
@@ -108,7 +110,7 @@
       invisible(foo[1:5, ])
     Condition
       Warning:
-      The `i` argument of `[.tbl_df` must lie in [0, rows] if positive, as of tibble 3.0.0.
+      The `i` argument of `[.tbl_df()` must lie in [0, rows] if positive, as of tibble 3.0.0.
       i Use `NA_integer_` as row index to obtain a row full of `NA` values.
     Code
       foo[-1:1, ]
@@ -135,7 +137,7 @@
       invisible(foo[-4, ])
     Condition
       Warning:
-      The `i` argument of `[.tbl_df` must lie in [-rows, 0] if negative, as of tibble 3.0.0.
+      The `i` argument of `[.tbl_df()` must lie in [-rows, 0] if negative, as of tibble 3.0.0.
       i Use `NA_integer_` as row index to obtain a row full of `NA` values.
     Code
       foo[array(1, dim = c(1, 1, 1)), ]
@@ -154,7 +156,7 @@
     Condition
       Error in `foo[foo, ]`:
       ! Can't subset rows with `foo`.
-      x `foo` must be logical, numeric, or character, not a <tbl_df/tbl/data.frame> object.
+      x `foo` must be logical, numeric, or character, not a <tbl_df> object.
     Code
       # # [.tbl_df is careful about column flags (#83)
       foo <- tibble(x = 1:10, y = 1:10, z = 1:10)
@@ -173,7 +175,9 @@
       foo[c(TRUE, TRUE, NA)]
     Condition
       Error in `foo[c(TRUE, TRUE, NA)]`:
-      ! Can't use NA as column index with `[` at position 3.
+      ! Can't subset columns with `c(TRUE, TRUE, NA)`.
+      x Subscript `c(TRUE, TRUE, NA)` can't contain missing values.
+      x It has a missing value at location 3.
     Code
       foo[as.matrix(TRUE)]
     Condition
@@ -284,19 +288,19 @@
       invisible(foo[3:5, ])
     Condition
       Warning:
-      The `i` argument of `[.tbl_df` must lie in [0, rows] if positive, as of tibble 3.0.0.
+      The `i` argument of `[.tbl_df()` must lie in [0, rows] if positive, as of tibble 3.0.0.
       i Use `NA_integer_` as row index to obtain a row full of `NA` values.
     Code
       invisible(foo[-(3:5), ])
     Condition
       Warning:
-      The `i` argument of `[.tbl_df` must lie in [-rows, 0] if negative, as of tibble 3.0.0.
+      The `i` argument of `[.tbl_df()` must lie in [-rows, 0] if negative, as of tibble 3.0.0.
       i Use `NA_integer_` as row index to obtain a row full of `NA` values.
     Code
       invisible(foo["x", ])
     Condition
       Warning:
-      The `i` argument of `[.tbl_df` must use valid row names as of tibble 3.0.0.
+      The `i` argument of `[.tbl_df()` must use valid row names as of tibble 3.0.0.
       i Use `NA_integer_` as row index to obtain a row full of `NA` values.
     Code
       # # [.tbl_df and logical recycling
@@ -382,7 +386,7 @@
     Condition
       Error in `foo[[foo]]`:
       ! Can't extract column with `foo`.
-      x `foo` must be numeric or character, not a <tbl_df/tbl/data.frame> object.
+      x `foo` must be numeric or character, not a <tbl_df> object.
     Code
       # # [[.tbl_df throws error with NA index
       foo <- tibble(x = 1:10, y = 1:10)
@@ -423,11 +427,6 @@
       x `as.list(1:3)` must be logical, numeric, or character, not a list.
     Code
       foo[factor(1:3)] <- 1
-    Condition
-      Error in `[<-`:
-      ! Can't assign to columns that don't exist.
-      x Columns `1`, `2`, and `3` don't exist.
-    Code
       foo[Sys.Date()] <- 1
     Condition
       Error in `[<-`:
@@ -439,13 +438,13 @@
       invisible(foo[matrix(1:2, ncol = 1), ])
     Condition
       Warning:
-      The `i` argument of `[` can't be a matrix as of tibble 3.0.0.
+      The `i` argument of `[()` can't be a matrix as of tibble 3.0.0.
       i Convert to a vector.
     Code
       invisible(foo[matrix(rep(TRUE, 10), ncol = 1), ])
     Condition
       Warning:
-      The `i` argument of `[` can't be a matrix as of tibble 3.0.0.
+      The `i` argument of `[()` can't be a matrix as of tibble 3.0.0.
       i Convert to a vector.
     Code
       # # [<-.tbl_df rejects unknown row indexes
@@ -495,12 +494,16 @@
       df[NA] <- 3
     Condition
       Error in `[<-`:
-      ! Can't use NA as column index with `[` at positions 1 and 2.
+      ! Can't assign columns with `NA`.
+      x Subscript `NA` can't contain missing values.
+      x It has a missing value at location 1.
     Code
       df[NA, ] <- 3
     Condition
       Error in `[<-`:
-      ! Can't use NA as row index in a tibble for assignment.
+      ! Can't assign rows with `NA`.
+      x Subscript `NA` can't contain missing values.
+      x It has a missing value at location 1.
     Code
       # # [<-.tbl_df and logical indexes
       df <- tibble(x = 1:2, y = x)
@@ -889,7 +892,7 @@
     Condition
       Error in `[[<-`:
       ! Can't assign column with `foo`.
-      x `foo` must be numeric or character, not a <tbl_df/tbl/data.frame> object.
+      x `foo` must be numeric or character, not a <tbl_df> object.
     Code
       foo[[1:3, 1]] <- 1
     Condition
@@ -913,7 +916,7 @@
     Condition
       Error in `[[<-`:
       ! Can't assign row with `foo`.
-      x `foo` must be numeric or character, not a <tbl_df/tbl/data.frame> object.
+      x `foo` must be numeric or character, not a <tbl_df> object.
     Code
       # # [[<-.tbl_df throws an error with OOB assignment
       df <- tibble(x = 1:2, y = x)
@@ -932,6 +935,7 @@
       ! Assigned data `mean` must be a vector.
       Caused by error in `vec_size()`:
       ! `x` must be a vector, not a function.
+      i Read our FAQ about scalar types (`?vctrs::faq_error_scalar_type`) to learn more.
     Code
       df[[1]] <- lm(y ~ x, df)
     Condition
@@ -939,6 +943,9 @@
       ! Assigned data `lm(y ~ x, df)` must be a vector.
       Caused by error in `vec_size()`:
       ! `x` must be a vector, not a <lm> object.
+      x Detected incompatible scalar S3 list. To be treated as a vector, the object must explicitly inherit from <list> or should implement a `vec_proxy()` method. Class: <lm>.
+      i If this object comes from a package, please report this error to the package author.
+      i Read our FAQ about creating vector types (`?vctrs::howto_faq_fix_scalar_type_error`) to learn more.
     Code
       # # [[<-.tbl_df recycles only values of length one
       df <- tibble(x = 1:3)

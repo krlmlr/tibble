@@ -8,22 +8,35 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
+```{r}
+#| include: false
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
+  eval = rlang::is_installed(c("dplyr", "formattable", "ggplot2", "tidyr")),
   error = (Sys.getenv("IN_PKGDOWN") == "")
 )
 ```
 
-```{r setup}
+```{r}
+#| include: false
+library(tibble)
+library(formattable)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+```
+
+```{r}
+#| label: setup
 library(tibble)
 ```
 
 ## Overview
 
 This vignette shows how to decorate columns for custom formatting.
-We use the formattable package for demonstration because it already contains useful vector classes that apply a custom formatting to numbers.
+We use the formattable package for demonstration
+because it already contains useful vector classes that apply a custom formatting to numbers.
 
 ```{r}
 library(formattable)
@@ -32,7 +45,8 @@ tbl <- tibble(x = digits(9:11, 3))
 tbl
 ```
 
-```{r echo = FALSE}
+```{r}
+#| echo: false
 vec_ptype_abbr.formattable <- function(x, ...) {
   "dbl:fmt"
 }
@@ -83,12 +97,14 @@ stocks <-
   mutate(stock = currency(runif(20) * 10000))
 
 stocks %>%
-  pivot_wider(id, names_from = year, values_from = stock)
+  pivot_wider(id_cols = id, names_from = year, values_from = stock)
 ```
 
 For ggplot2 we need to do [some work](https://github.com/tidyverse/ggplot2/pull/4065) to show apply the formatting to the scales.
 
 ```{r}
+#| eval: !expr (Sys.getenv("IN_GALLEY") == "")
+#| fig-alt: Example plot showing stock over time, separated by id
 library(ggplot2)
 
 # Needs https://github.com/tidyverse/ggplot2/pull/4065 or similar
@@ -100,9 +116,11 @@ stocks %>%
 It pays off to specify formatting very early in the process.
 The diagram below shows the principal stages of data analysis and exploration from "R for data science".
 
-```{r echo = FALSE}
+```{r}
+#| echo: false
+#| eval: !expr (Sys.getenv("IN_GALLEY") == "")
 text <- paste(
-  readLines("r4ds.mmd"),
+  readLines(here::here("vignettes/r4ds.mmd")),
   collapse = "\n"
 )
 DiagrammeR::mermaid(text)
@@ -112,15 +130,18 @@ The subsequent diagram adds data formats, communication options, and explicit da
 The original r4ds transitions are highlighted in bold.
 There are two principal options where to apply formatting for results: right before communicating them, or right after importing.
 
-```{r echo = FALSE}
+```{r}
+#| echo: false
+#| eval: !expr (Sys.getenv("IN_GALLEY") == "")
 text <- paste(
-  readLines("formats.mmd"),
+  readLines(here::here("vignettes/formats.mmd")),
   collapse = "\n"
 )
 DiagrammeR::mermaid(text)
 ```
 
-Applying formatting early in the process gives the added benefit of showing the data in a useful format during the "Tidy", "Transform", and "Visualize" stages.
+Applying formatting early in the process gives the added benefit of showing the data in a useful format
+during the "Tidy", "Transform", and "Visualize" stages.
 For this to be useful, we need to ensure that the formatting options applied early:
 
 - give a good user experience for analysis
@@ -132,7 +153,8 @@ For this to be useful, we need to ensure that the formatting options applied ear
     - are applied in the various communication options
     - support everything necessary to present the data in the desired way
 
-Ensuring stickiness is difficult, and is insufficient for a dbplyr workflow where parts of the "Tidy", "Transform" or even "Visualize" stages are run on the database.
+Ensuring stickiness is difficult, and is insufficient for a dbplyr workflow
+where parts of the "Tidy", "Transform" or even "Visualize" stages are run on the database.
 Often it's possible to derive a rule-based approach for formatting.
 
 ```{r}
@@ -152,8 +174,8 @@ tbl3
 
 tbl3 %>%
   mutate(
-    across(where(is.numeric), digits, 3),
-    across(where(~ is.numeric(.x) && mean(.x) > 50), digits, 1)
+    across(where(is.numeric), ~ digits(.x, 3)),
+    across(where(~ is.numeric(.x) && mean(.x) > 50), ~ digits(.x, 1))
   )
 ```
 
@@ -161,8 +183,8 @@ These rules can be stored in `quos()`:
 
 ```{r}
 rules <- quos(
-  across(where(is.numeric), digits, 3),
-  across(where(~ is.numeric(.x) && mean(.x) > 50), digits, 1)
+  across(where(is.numeric), ~ digits(.x, 3)),
+  across(where(~ is.numeric(.x) && mean(.x) > 50), ~ digits(.x, 1))
 )
 
 tbl3 %>%

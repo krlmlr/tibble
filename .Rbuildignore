@@ -37,3 +37,12 @@
 ^\.Rprofile$
 ^src/Makevars\.debug$
 ^\.vscode$
+^\.gitpod\.yml$
+^tests/testthat/helper-sync\.R$
+^index\.md$
+^\.cache$
+^compile_commands\.json$
+^[\.]?air\.toml$
+^\.clang-format$
+^AGENTS\.md$
+^\.ccache$

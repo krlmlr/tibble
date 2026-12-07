@@ -18,3 +18,8 @@ CRAN-RELEASE
 docs
 .vscode/
 src/version.txt
+/.cache/
+/compile_commands.json
+*.Rcheck/
+*.tar.gz
+.ccache/
