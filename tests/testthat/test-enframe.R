@@ -1,4 +1,3 @@
-
 # enframe -----------------------------------------------------------------
 
 test_that("can convert unnamed vector", {
@@ -115,7 +114,6 @@ test_that("can roundtrip record", {
 
 
 # output ------------------------------------------------------------------
-
 
 test_that("output test", {
   expect_snapshot(error = TRUE, {

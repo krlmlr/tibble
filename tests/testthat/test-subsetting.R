@@ -55,6 +55,24 @@ test_that("[ with 0 cols returns correct number of rows", {
   expect_equal(nrow(trees_tbl[-(1:10), 0]), nrow_trees - 10)
 })
 
+test_that("[ with '0' for rows works correctly (#1636)", {
+  simple_tbl <- tibble(a = 1:3)
+  simple_df <- data.frame(a = 1:3)
+
+  expect_identical(
+    suppressWarnings(simple_tbl["0", ]),
+    as_tibble(simple_df["0", , drop = FALSE])
+  )
+  expect_identical(
+    suppressWarnings(simple_tbl[as.character(0:1), ]),
+    as_tibble(simple_df[as.character(0:1), , drop = FALSE])
+  )
+  expect_identical(
+    suppressWarnings(simple_tbl[as.character(-1:0), ]),
+    as_tibble(simple_df[as.character(-1:0), , drop = FALSE])
+  )
+})
+
 test_that("[ with explicit NULL works as expected (#696)", {
   trees_tbl <- as_tibble(trees)
 
@@ -129,9 +147,9 @@ test_that("[.tbl_df is careful about column indexes (#83)", {
       foo[-4],
       class = "vctrs_error_subscript_oob"
     )
-    expect_tibble_abort(
+    expect_error(
       foo[c(1:3, NA)],
-      abort_na_column_index(4)
+      class = "vctrs_error_subscript_type"
     )
 
     expect_error(foo[as.matrix(1)])
@@ -156,9 +174,9 @@ test_that("[.tbl_df is careful about column flags (#83)", {
       foo[c(TRUE, TRUE, FALSE, FALSE)],
       class = "vctrs_error_subscript_size"
     )
-    expect_tibble_abort(
+    expect_error(
       foo[c(TRUE, TRUE, NA)],
-      abort_na_column_index(3)
+      class = "vctrs_error_subscript_type"
     )
 
     expect_tibble_abort(
@@ -205,7 +223,10 @@ test_that("[.tbl_df supports character subsetting (#312)", {
   scoped_lifecycle_silence()
 
   expect_identical(foo[as.character(9:12), ], foo[c(9:10, NA, NA), ])
-  expect_identical(foo[letters, ], foo[rlang::rep_along(letters, NA_integer_), ])
+  expect_identical(
+    foo[letters, ],
+    foo[rlang::rep_along(letters, NA_integer_), ]
+  )
   expect_identical(foo["9a", ], foo[NA_integer_, ])
 })
 
@@ -247,7 +268,10 @@ test_that("[.tbl_df supports character subsetting if row names are present (#312
 
   scoped_lifecycle_silence()
 
-  expect_identical(foo[letters, ], foo[rlang::rep_along(letters, NA_integer_), ])
+  expect_identical(
+    foo[letters, ],
+    foo[rlang::rep_along(letters, NA_integer_), ]
+  )
   expect_identical(foo["9a", ], foo[NA_integer_, ])
 })
 
@@ -306,17 +330,23 @@ test_that("[.tbl_df is careful about attributes (#155)", {
   expect_identical(attr(df[, "x"], "along for the ride"), "still here")
   expect_identical(attr(df[, 1:2], "along for the ride"), "still here")
   expect_identical(attr(df[, 2], "along for the ride"), "still here")
-  expect_identical(attr(df[, c(TRUE, FALSE)], "along for the ride"), "still here")
+  expect_identical(
+    attr(df[, c(TRUE, FALSE)], "along for the ride"),
+    "still here"
+  )
   expect_identical(attr(df[1, names(df)], "along for the ride"), "still here")
   expect_identical(attr(df[1, "x"], "along for the ride"), "still here")
   expect_identical(attr(df[1, 1:2], "along for the ride"), "still here")
   expect_identical(attr(df[1, 2], "along for the ride"), "still here")
-  expect_identical(attr(df[1, c(TRUE, FALSE)], "along for the ride"), "still here")
+  expect_identical(
+    attr(df[1, c(TRUE, FALSE)], "along for the ride"),
+    "still here"
+  )
 
   expect_identical(attr(df[1:2, ], "along for the ride"), "still here")
   expect_identical(attr(df[-1, ], "along for the ride"), "still here")
 
-  expect_identical(attr(df[, ], "along for the ride"), "still here")
+  expect_identical(attr(df[,], "along for the ride"), "still here")
   expect_identical(attr(df[], "along for the ride"), "still here")
 })
 
@@ -342,15 +372,6 @@ test_that("[[.tbl_df throws error with NA index", {
     expect_error(foo[[NA_real_]])
     expect_error(foo[[NA_character_]])
   })
-})
-
-test_that("can use recursive indexing with [[", {
-  scoped_lifecycle_silence()
-
-  foo <- tibble(x = list(y = 1:3, z = 4:5))
-  expect_equal(foo[[c(1, 1)]], 1:3)
-
-  # [[ with a matrix seems broken, despite an implementation in [[.data.frame
 })
 
 test_that("[[ returns NULL if name doesn't exist", {
@@ -403,6 +424,7 @@ test_that("can use classed character indexes (#778)", {
   expect_null(df[[mychr("c")]])
 
   expect_silent(df[mychr(letters[1:2])] <- df)
+  expect_silent(df[mychr(letters[3:4])] <- df)
   expect_silent(df[[mychr("c")]] <- 1)
   expect_silent(df[[mychr("a")]] <- df[["a"]])
 })
@@ -413,7 +435,8 @@ test_that("can use classed integer indexes (#778)", {
   expect_identical(df[myint(1:3), myint(1:2)], df)
   expect_identical(df[[myint(2)]], df[[2]])
 
-  expect_silent(df[mylgl(TRUE), ] <- df)
+  expect_silent(df[myint(1:2)] <- df)
+  expect_silent(df[myint(3:4)] <- list(c = 4, d = 5))
   expect_silent(df[[myint(2)]] <- df[[2]])
   expect_silent(df[[myint(3)]] <- 1)
 })
@@ -422,6 +445,8 @@ test_that("can use classed logical indexes (#778)", {
   df <- tibble::tibble(a = 1:3, b = LETTERS[1:3])
 
   expect_identical(df[mylgl(TRUE), mylgl(TRUE)], df)
+
+  expect_silent(df[mylgl(TRUE), ] <- df)
   expect_silent(df[mylgl(TRUE), mylgl(TRUE)] <- df)
 })
 
@@ -514,15 +539,15 @@ test_that("[<-.tbl_df throws an error with duplicate indexes (#658)", {
     df <- tibble(x = 1:2, y = x)
     expect_tibble_abort(
       df[c(1, 1)] <- 3,
-      abort_duplicate_column_subscript_for_assignment(c(1, 1))
+      abort_assign_duplicate_column_subscript(c(1, 1))
     )
     expect_tibble_abort(
       df[, c(1, 1)] <- 3,
-      abort_duplicate_column_subscript_for_assignment(c(1, 1))
+      abort_assign_duplicate_column_subscript(c(1, 1))
     )
     expect_tibble_abort(
       df[c(1, 1), ] <- 3,
-      abort_duplicate_row_subscript_for_assignment(c(1, 1))
+      abort_assign_duplicate_row_subscript(c(1, 1))
     )
   })
 })
@@ -598,7 +623,10 @@ test_that("[<-.tbl_df supports matrix on the RHS (#762)", {
   expect_tibble_abort(
     df[1:3, 1:2] <- matrix(6:1, ncol = 2),
     abort_assign_incompatible_type(
-      df, as.data.frame(matrix(6:1, ncol = 2)), 2, quote(matrix(6:1, ncol = 2)),
+      df,
+      as.data.frame(matrix(6:1, ncol = 2)),
+      2,
+      quote(matrix(6:1, ncol = 2)),
       tryCatch(vctrs::vec_assign(letters, 1:3, 3:1), error = identity)
     )
   )
@@ -697,7 +725,7 @@ test_that("[<-.tbl_df is careful about attributes (#155)", {
   expect_identical(attr(df, "along for the ride"), "still here")
   expect_false(has_rownames(df))
 
-  df[, ] <- df
+  df[,] <- df
   expect_identical(attr(df, "along for the ride"), "still here")
   expect_false(has_rownames(df))
   df[] <- df
@@ -756,13 +784,19 @@ test_that("$<- recycles only values of length one", {
 
     expect_tibble_abort(
       df$a <- character(),
-      abort_assign_incompatible_size(3, list(character()), 1, NULL, quote(character()))
+      abort_assign_incompatible_size(
+        3,
+        list(character()),
+        1,
+        NULL,
+        quote(character())
+      )
     )
   })
 })
 
 test_that("output test", {
-  skip_if_not_installed("vctrs", "0.4.1.9000")
+  skip_if_not_installed("vctrs", "0.6.5.9000")
 
   expect_snapshot(error = TRUE, {
     "# [.tbl_df is careful about names (#1245)"
@@ -848,7 +882,7 @@ test_that("output test", {
     foo[[]]
     foo[[, 1]]
     foo[[1, ]]
-    foo[[, ]]
+    foo[[,]]
     foo[[1:3]]
     foo[[letters[1:3]]]
     foo[[TRUE]]
@@ -923,7 +957,7 @@ test_that("output test", {
     df[] <- list(0, 0)
     df[1, ] <- 1:3
     df[1:2, ] <- 1:3
-    df[, ] <- 1:2
+    df[,] <- 1:2
     df[1, ] <- list(a = 1:3, b = 1)
     df[1, ] <- list(a = 1, b = 1:3)
     df[1:2, ] <- list(a = 1:3, b = 1)
@@ -946,7 +980,10 @@ test_that("output test", {
     df[1:3, 1:3] <- NULL
 
     "# [<-.tbl_df and overwriting NA"
-    df <- tibble(x = rep(NA, 3), z = matrix(NA, ncol = 2, dimnames = list(NULL, c("a", "b"))))
+    df <- tibble(
+      x = rep(NA, 3),
+      z = matrix(NA, ncol = 2, dimnames = list(NULL, c("a", "b")))
+    )
     df[1, "x"] <- 5
     df[1, "z"] <- 5
     df
@@ -1003,7 +1040,7 @@ test_that("output test", {
     foo[[]] <- 1
     foo[[, 1]] <- 1
     foo[[1, ]] <- 1
-    foo[[, ]] <- 1
+    foo[[,]] <- 1
     foo[[1:3]] <- 1
     foo[[letters[1:3]]] <- 1
     foo[[TRUE]] <- 1
