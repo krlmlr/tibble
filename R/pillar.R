@@ -3,11 +3,9 @@
 #' @description
 #' `r lifecycle::badge("experimental")`
 #'
-#' Constructs a numeric vector that can be formatted with predefined
-#' significant digits, or with a maximum or fixed number of digits
-#' after the decimal point.
-#' Scaling is supported, as well as forcing a decimal, scientific
-#' or engineering notation.
+#' Constructs a numeric vector that can be formatted with predefined significant digits,
+#' or with a maximum or fixed number of digits after the decimal point.
+#' Scaling is supported, as well as forcing a decimal, scientific or engineering notation.
 #' If a label is given, it is shown in the header of a column.
 #'
 #' The formatting is applied when the vector is printed or formatted,
@@ -16,9 +14,10 @@
 #' the most notable exceptions are [var()] and [sd()].
 #'
 #' @family vector classes
-#' @inheritParams ellipsis::dots_empty
+#' @inheritParams rlang::args_dots_empty
 #' @param x A numeric vector.
-#' @param sigfig Define the number of significant digits to show. Must be one or greater.
+#' @param sigfig Define the number of significant digits to show.
+#'   Must be one or greater.
 #'   The `"pillar.sigfig"` [option][pillar::pillar_options] is not consulted.
 #'   Can't be combined with `digits`.
 #' @param digits Number of digits after the decimal points to show.
@@ -32,20 +31,19 @@
 #'   Useful for displaying e.g. percentages.
 #'   Must be combined with `label`.
 #' @param notation One of `"fit"`, `"dec"`, `"sci"`, `"eng"`, or `"si"`.
-#'   - `"fit"`: Use decimal notation if it fits and if it consumes 13 digits or less,
-#'     otherwise use scientific notation. (The default for numeric pillars.)
+#'   - `"fit"`: Use decimal notation if it fits and if it consumes 13 digits or less, otherwise use scientific notation.
+#'     (The default for numeric pillars.)
 #'   - `"dec"`: Use decimal notation, regardless of width.
 #'   - `"sci"`: Use scientific notation.
-#'   - `"eng"`: Use engineering notation, i.e. scientific notation
-#'       using exponents that are a multiple of three.
+#'   - `"eng"`: Use engineering notation, i.e. scientific notation using exponents that are a multiple of three.
 #'   - `"si"`: Use SI notation, prefixes between `1e-24` and `1e24` are supported.
 #' @param fixed_exponent
 #'   Use the same exponent for all numbers in scientific, engineering or SI notation.
 #'   `-Inf` uses the smallest, `+Inf` the largest fixed_exponent present in the data.
 #'   The default is to use varying exponents.
 #' @param extra_sigfig
-#'   If `TRUE`, increase the number of significant digits if the data consists of
-#'   numbers of the same magnitude with subtle differences.
+#'   If `TRUE`, increase the number of significant digits
+#'   if the data consists of numbers of the same magnitude with subtle differences.
 #' @export
 #' @examples
 #' # Display as a vector
@@ -61,7 +59,7 @@
 #'
 #' # Maximum digits after the decimal points
 #' tibble(
-#'   x0 = num(9:11 * 100 + 0.5, digits =  0),
+#'   x0 = num(9:11 * 100 + 0.5, digits = 0),
 #'   x1 = num(9:11 * 100 + 0.5, digits = -1),
 #'   x2 = num(9:11 * 100 + 0.5, digits = -2),
 #' )
@@ -76,8 +74,8 @@
 #' # Scale
 #' tibble(
 #'   small  = num(9:11 / 1000 + 0.00005, label = "%", scale = 100),
-#'   medium = num(9:11 /  100 + 0.0005 , label = "%", scale = 100),
-#'   large  = num(9:11 /   10 + 0.005  , label = "%", scale = 100)
+#'   medium = num(9:11 / 100 + 0.0005, label = "%", scale = 100),
+#'   large  = num(9:11 / 10 + 0.005, label = "%", scale = 100)
 #' )
 #'
 #' # Notation
@@ -92,7 +90,7 @@
 #' tibble(
 #'   scimin = num(10^(-7:6) * 123, notation = "sci", fixed_exponent = -Inf),
 #'   engmin = num(10^(-7:6) * 123, notation = "eng", fixed_exponent = -Inf),
-#'   simin  = num(10^(-7:6) * 123, notation = "si",  fixed_exponent = -Inf)
+#'   simin  = num(10^(-7:6) * 123, notation = "si", fixed_exponent = -Inf)
 #' )
 #'
 #' tibble(
@@ -111,6 +109,16 @@
 # Assigned in .onLoad()
 num <- NULL
 
+#' set_num_opts
+#'
+#' `set_num_opts()` adds formatting options to an arbitrary numeric vector,
+#' useful for composing with other types.
+#'
+#' @export
+#' @rdname num
+# Assigned in .onLoad()
+set_num_opts <- NULL
+
 #' Format a character vector
 #'
 #' @description
@@ -123,7 +131,7 @@ num <- NULL
 #' and also in a tibble column.
 #'
 #' @family vector classes
-#' @inheritParams ellipsis::dots_empty
+#' @inheritParams rlang::args_dots_empty
 #' @param x A character vector.
 #' @param min_chars The minimum width to allocate to this column, defaults to 15.
 #'   The `"pillar.min_chars"` [option][pillar::pillar_options] is not consulted.
@@ -161,8 +169,18 @@ num <- NULL
 #' tibble(
 #'   back = char(lipsum, shorten = "back"),
 #'   front = char(lipsum, shorten = "front"),
-#'   mid   = char(lipsum, shorten = "mid")
+#'   mid = char(lipsum, shorten = "mid")
 #' )
 #' tibble(abbr = char(lipsum, shorten = "abbreviate"))
 # Assigned in .onLoad()
 char <- NULL
+
+#' set_char_opts
+#'
+#' `set_char_opts()` adds formatting options to an arbitrary character vector,
+#' useful for composing with other types.
+#'
+#' @export
+#' @rdname char
+# Assigned in .onLoad()
+set_char_opts <- NULL
