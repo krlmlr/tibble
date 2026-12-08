@@ -110,6 +110,84 @@
       New names:
       * `if` -> `.if`
 
+# as_tibble_row() applies `.name_repair` to bare lists
+
+    Code
+      as_tibble_row(list(a = 1, a = 2), .name_repair = "unique")
+    Message
+      New names:
+      * `a` -> `a...1`
+      * `a` -> `a...2`
+    Output
+      # A tibble: 1 x 2
+        a...1 a...2
+        <dbl> <dbl>
+      1     1     2
+    Code
+      as_tibble_row(list(1, `a b` = 2), .name_repair = "universal")
+    Message
+      New names:
+      * `` -> `...1`
+      * `a b` -> `a.b`
+    Output
+      # A tibble: 1 x 2
+         ...1   a.b
+        <dbl> <dbl>
+      1     1     2
+
+# compat col names never create duplicates
+
+    Code
+      x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("V2", "V2")))
+      names(as_tibble(x))
+    Condition
+      Warning:
+      The `x` argument of `as_tibble.matrix()` must have unique column names if `.name_repair` is omitted as of tibble 2.0.0.
+      i Using compatibility `.name_repair`.
+    Message
+      New names:
+      * `V2` -> `V2...1`
+      * `V2` -> `V2...2`
+    Output
+      [1] "V2...1" "V2...2"
+    Code
+      x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("V2", "")))
+      names(as_tibble(x))
+    Condition
+      Warning:
+      The `x` argument of `as_tibble.matrix()` must have unique column names if `.name_repair` is omitted as of tibble 2.0.0.
+      i Using compatibility `.name_repair`.
+    Message
+      New names:
+      * `` -> `...2`
+    Output
+      [1] "V2"   "...2"
+    Code
+      x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("", "V1")))
+      names(as_tibble(x))
+    Condition
+      Warning:
+      The `x` argument of `as_tibble.matrix()` must have unique column names if `.name_repair` is omitted as of tibble 2.0.0.
+      i Using compatibility `.name_repair`.
+    Message
+      New names:
+      * `` -> `...1`
+    Output
+      [1] "...1" "V1"  
+    Code
+      x <- matrix(1:6, nrow = 2, dimnames = list(NULL, c("a", "a", "V2")))
+      names(as_tibble(x))
+    Condition
+      Warning:
+      The `x` argument of `as_tibble.matrix()` must have unique column names if `.name_repair` is omitted as of tibble 2.0.0.
+      i Using compatibility `.name_repair`.
+    Message
+      New names:
+      * `a` -> `a...1`
+      * `a` -> `a...2`
+    Output
+      [1] "a...1" "a...2" "V2"   
+
 # creates col names with name repair
 
     Code
