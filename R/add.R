@@ -61,7 +61,7 @@ add_row <- function(.data, ..., .before = NULL, .after = NULL) {
   pos <- pos_from_before_after(.before, .after, nrow(.data))
   out <- rbind_at(.data, df, pos)
 
-  vectbl_restore(out, .data)
+  tibble_reconstruct(out, .data)
 }
 
 #' @export
@@ -93,6 +93,8 @@ rbind_at <- function(old, new, pos) {
     seq2(pos + 1L, nrow(old))
   )
   vec_slice(out, idx)
+
+  # tibble_reconstruct
 }
 
 #' Add columns to a data frame
@@ -179,7 +181,7 @@ add_column <- function(
   out <- new_data[indexes]
 
   out <- set_repaired_names(out, repair_hint = TRUE, .name_repair)
-  vectbl_restore(out, .data)
+  tibble_reconstruct(out, .data)
 }
 
 
