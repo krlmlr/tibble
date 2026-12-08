@@ -16,6 +16,8 @@
 #'
 #' For a tibble, [as.data.frame()] ignores the `row.names` argument.
 #' Use `column_to_rownames()` to set row names from a column during conversion.
+#' Row names a tibble already carries are dropped by [as.data.frame()] as well,
+#' so `column_to_rownames()` is the way to get row names on the result.
 #'
 #' @return `column_to_rownames()` always returns a data frame.
 #'   `has_rownames()` returns a scalar logical.
