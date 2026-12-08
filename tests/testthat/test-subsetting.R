@@ -543,6 +543,36 @@ test_that("[<-.tbl_df can remove columns", {
   expect_identical(df, tibble(y = 1:2))
 })
 
+test_that("[<-.tbl_df keeps names when assigning to all columns", {
+  df <- tibble(a = 1:2, b = 3:4)
+  out <- tibble(a = c("1", "2"), b = c("3", "4"))
+
+  df1 <- df
+  df1[] <- lapply(df, as.character)
+  expect_identical(df1, out)
+
+  df2 <- df
+  df2[,] <- lapply(df, as.character)
+  expect_identical(df2, out)
+
+  df3 <- df
+  df3[] <- df
+  expect_identical(df3, df)
+
+  df4 <- df
+  df4[2, ] <- list(5L, 6L)
+  expect_identical(df4, tibble(a = c(1L, 5L), b = c(3L, 6L)))
+})
+
+test_that("[<-.tbl_df can remove, add, and update columns in any order", {
+  df <- tibble(a = 1:2, b = 3:4, c = 5:6)
+  df[c("e", "c", "a", "d")] <- list(7:8, NULL, c("x", "y"), 9:10)
+  expect_identical(
+    df,
+    tibble(a = c("x", "y"), b = 3:4, e = 7:8, d = 9:10)
+  )
+})
+
 test_that("[<-.tbl_df throws an error with duplicate indexes (#658)", {
   verify_errors({
     df <- tibble(x = 1:2, y = x)

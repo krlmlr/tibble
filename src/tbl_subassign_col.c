@@ -1,6 +1,6 @@
 #include "tibble.h"
 
-R_xlen_t fast_nrow(SEXP x);
+static R_xlen_t fast_nrow(SEXP x);
 
 // Performs a variant of x[j] <- value, growing x as necessary
 // NULL values are supported
@@ -8,6 +8,7 @@ R_xlen_t fast_nrow(SEXP x);
 // Then, populates that storage by copying the correct values exactly once
 //
 // Requires j to be sorted on input
+// Existing columns keep their names, new columns are named from names(j)
 SEXP tbl_subassign_col(SEXP x, SEXP j_, SEXP value) {
   // Naming conventions:
   // n_x: length of x
@@ -26,15 +27,31 @@ SEXP tbl_subassign_col(SEXP x, SEXP j_, SEXP value) {
   if (TYPEOF(j_) == INTSXP) {
     const int* j_int = INTEGER(j_);
     for (R_xlen_t j_idx = 0; j_idx < n_j; ++j_idx) {
-      j[j_idx] = j_int[j_idx] - 1;
+      j[j_idx] = (R_xlen_t)j_int[j_idx] - 1;
     }
   } else if (TYPEOF(j_) == REALSXP) {
     const double* j_real = REAL(j_);
     for (R_xlen_t j_idx = 0; j_idx < n_j; ++j_idx) {
+      if (!(j_real[j_idx] >= 1 && j_real[j_idx] <= R_XLEN_T_MAX)) {
+        Rf_error("Internal: tbl_subassign_col: j must be positive.");
+      }
       j[j_idx] = (R_xlen_t)j_real[j_idx] - 1;
     }
   } else {
     Rf_error("Internal: tbl_subassign_col: invalid type for j_.");
+  }
+
+  // Check preconditions, the code below reads out of bounds otherwise
+  if (TYPEOF(value) != VECSXP || Rf_xlength(value) != n_j) {
+    Rf_error("Internal: tbl_subassign_col: value must be a list as long as j.");
+  }
+  for (R_xlen_t j_idx = 0; j_idx < n_j; ++j_idx) {
+    if (j[j_idx] < 0 || (j_idx > 0 && j[j_idx] <= j[j_idx - 1])) {
+      Rf_error(
+        "Internal: tbl_subassign_col: j must be positive and strictly "
+        "increasing."
+      );
+    }
   }
 
   // Add sentinel value
@@ -84,12 +101,26 @@ SEXP tbl_subassign_col(SEXP x, SEXP j_, SEXP value) {
   SEXP j_names = Rf_getAttrib(j_, R_NamesSymbol);
   SEXP x_names = Rf_getAttrib(x, R_NamesSymbol);
 
+  if (n_x > 0 && (TYPEOF(x_names) != STRSXP || Rf_xlength(x_names) != n_x)) {
+    Rf_error("Internal: tbl_subassign_col: x must be named.");
+  }
+  if (j_max > n_x &&
+      (TYPEOF(j_names) != STRSXP || Rf_xlength(j_names) != n_j)) {
+    Rf_error("Internal: tbl_subassign_col: j must be named for new columns.");
+  }
+
   // Populate xo, copying from x or value as planned
   for (R_xlen_t xo_idx = 0; xo_idx < n_xo; ++xo_idx) {
     R_xlen_t x_idx = xo_src_idx[xo_idx];
     if (xo_is_value[xo_idx]) {
       SET_VECTOR_ELT(xo, xo_idx, VECTOR_ELT(value, x_idx));
-      SET_STRING_ELT(xo_names, xo_idx, STRING_ELT(j_names, x_idx));
+      // Existing columns keep their name, the names of j are only reliable
+      // for new columns
+      if (j[x_idx] < n_x) {
+        SET_STRING_ELT(xo_names, xo_idx, STRING_ELT(x_names, j[x_idx]));
+      } else {
+        SET_STRING_ELT(xo_names, xo_idx, STRING_ELT(j_names, x_idx));
+      }
     } else {
       if (x_idx >= n_x) {
         Rf_error(
@@ -118,7 +149,7 @@ SEXP tbl_subassign_col(SEXP x, SEXP j_, SEXP value) {
   return xo;
 }
 
-R_xlen_t fast_nrow(SEXP x) {
+static R_xlen_t fast_nrow(SEXP x) {
   SEXP row_names = Rf_getAttrib(x, R_RowNamesSymbol);
 
   if (Rf_xlength(row_names) == 0) {
