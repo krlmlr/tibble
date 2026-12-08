@@ -205,12 +205,6 @@ fast_nrow <- function(x) {
   .row_names_info(x, 2L)
 }
 
-# External ----------------------------------------------------------------
-
-vectbl_restore <- function(xo, x) {
-  .Call(`tibble_restore_impl`, xo, x)
-}
-
 # Errors ------------------------------------------------------------------
 
 abort_subset_columns_non_missing_only <- function(call = caller_env()) {

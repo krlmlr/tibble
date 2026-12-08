@@ -251,11 +251,19 @@ as_tibble.matrix <- function(x, ..., validate = NULL, .name_repair = NULL) {
       )
       compat_names <- paste0("V", seq_along(m))
       if (is.null(names)) {
-        names <- compat_names
+        repaired_names <- compat_names
       } else {
-        names[bad_names] <- compat_names[bad_names]
+        repaired_names <- names
+        repaired_names[bad_names] <- compat_names[bad_names]
       }
-      .name_repair <- function(x) names
+      if (anyDuplicated(repaired_names)) {
+        # The compatibility names clash with existing `V<i>` names.
+        # Fall back to the standard repair of the original names.
+        .name_repair <- "unique"
+      } else {
+        names <- repaired_names
+        .name_repair <- function(x) names
+      }
     } else {
       .name_repair <- "check_unique"
     }
@@ -366,8 +374,8 @@ as_tibble_row <- function(
   } else {
     x <- vectbl_set_names(x, NULL)
     slices <- lapply(seq_len(vec_size(x)), vec_slice, x = x)
-    names(slices) <- names
   }
+  names(slices) <- names
 
   check_all_lengths_one(slices)
 

@@ -487,6 +487,79 @@ test_that("as_tibble_row() can convert named bare vectors to data frame", {
   )
 })
 
+test_that("as_tibble_row() applies `.name_repair` to bare lists", {
+  expect_identical(
+    as_tibble_row(list(fooBar = 1), .name_repair = toupper),
+    tibble(FOOBAR = 1)
+  )
+  expect_identical(
+    as_tibble_row(list(a = 1, 2), .name_repair = ~ paste0("x", seq_along(.x))),
+    tibble(x1 = 1, x2 = 2)
+  )
+  expect_identical(
+    as_tibble_row(list(a = 1, a = "b"), .name_repair = "unique_quiet"),
+    tibble(a...1 = 1, a...2 = "b")
+  )
+  expect_identical(
+    as_tibble_row(list(`a b` = 1, 2), .name_repair = "universal_quiet"),
+    tibble(a.b = 1, ...2 = 2)
+  )
+  expect_identical(
+    names(as_tibble_row(list(a = 1, a = 2), .name_repair = "minimal")),
+    c("a", "a")
+  )
+  expect_identical(
+    names(as_tibble_row(list(1, 2), .name_repair = "minimal")),
+    c("", "")
+  )
+  expect_identical(
+    as_tibble_row(list(), .name_repair = "unique"),
+    tibble(.rows = 1L)
+  )
+
+  expect_snapshot({
+    as_tibble_row(list(a = 1, a = 2), .name_repair = "unique")
+    as_tibble_row(list(1, `a b` = 2), .name_repair = "universal")
+  })
+
+  expect_tibble_abort(
+    as_tibble_row(list(a = 1, a = 2)),
+    abort_column_names_must_be_unique("a", repair_hint = TRUE)
+  )
+  expect_tibble_abort(
+    as_tibble_row(list(a = 1, 2)),
+    abort_column_names_cannot_be_empty(2, repair_hint = TRUE)
+  )
+  expect_tibble_abort(
+    as_tibble_row(list(a = 1, b = 2:3), .name_repair = toupper),
+    abort_as_tibble_row_size_one(2, "B", 2)
+  )
+})
+
+test_that("as_tibble_row() applies `.name_repair` to atomic vectors", {
+  expect_identical(
+    as_tibble_row(c(fooBar = 1), .name_repair = toupper),
+    tibble(FOOBAR = 1)
+  )
+  expect_identical(
+    as_tibble_row(c(a = 1, a = 2), .name_repair = "unique_quiet"),
+    tibble(a...1 = 1, a...2 = 2)
+  )
+  expect_identical(
+    as_tibble_row(1:2, .name_repair = "universal_quiet"),
+    tibble(...1 = 1L, ...2 = 2L)
+  )
+
+  expect_tibble_abort(
+    as_tibble_row(c(a = 1, a = 2)),
+    abort_column_names_must_be_unique("a", repair_hint = TRUE)
+  )
+  expect_tibble_abort(
+    as_tibble_row(1:2),
+    abort_column_names_cannot_be_empty(1:2, repair_hint = TRUE)
+  )
+})
+
 test_that("as_tibble_row() works with non-bare vectors (#797)", {
   expect_tibble_abort(
     as_tibble_row(new_environment()),
@@ -671,6 +744,40 @@ test_that("supports compat col names", {
 
   expect_warning(out <- as_tibble(x))
   expect_equal(names(out), c("V1", "V2"))
+})
+
+test_that("compat col names keep valid results", {
+  scoped_lifecycle_silence()
+
+  x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("a", "a")))
+  expect_equal(names(as_tibble(x)), c("a", "V2"))
+
+  x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("V1", "V1")))
+  expect_equal(names(as_tibble(x)), c("V1", "V2"))
+
+  x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("", "b")))
+  expect_equal(names(as_tibble(x)), c("V1", "b"))
+
+  x <- matrix(1:6, nrow = 2, dimnames = list(NULL, c("", "V2", "V2")))
+  expect_equal(names(as_tibble(x)), c("V1", "V2", "V3"))
+})
+
+test_that("compat col names never create duplicates", {
+  scoped_lifecycle_warnings()
+
+  expect_snapshot({
+    x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("V2", "V2")))
+    names(as_tibble(x))
+
+    x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("V2", "")))
+    names(as_tibble(x))
+
+    x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("", "V1")))
+    names(as_tibble(x))
+
+    x <- matrix(1:6, nrow = 2, dimnames = list(NULL, c("a", "a", "V2")))
+    names(as_tibble(x))
+  })
 })
 
 test_that("creates col names with name repair", {

@@ -104,7 +104,7 @@ tbl_subassign <- function(
     }
   }
 
-  vectbl_restore(xo, x)
+  tibble_reconstruct(xo, x)
 }
 
 vectbl_recycle_rhs_rows <- function(value, nrow, i_arg, value_arg, call) {
@@ -145,35 +145,13 @@ vectbl_recycle_rhs_cols <- function(value, ncol, call) {
 }
 
 tbl_subassign_col <- function(x, j, value) {
-  nrow <- fast_nrow(x)
-
-  # Grow, assign new names
-  new <- attr(j, "new")
-  if (!is.null(new)) {
-    length(x) <- max(j[new])
-    names(x)[j[new]] <- names2(j)[new]
+  if (length(j) > 1) {
+    order_j <- order(j)
+    value <- value[order_j]
+    j <- j[order_j]
   }
 
-  # Update
-  to_remove <- integer()
-  for (jj in seq_along(value)) {
-    ji <- j[[jj]]
-    value_jj <- value[[jj]]
-    if (!is.null(value_jj)) {
-      x[[ji]] <- value_jj
-    } else {
-      to_remove <- c(to_remove, ji)
-    }
-  }
-
-  # Remove
-  if (length(to_remove) > 0) {
-    x <- x[-to_remove]
-  }
-
-  # Can be destroyed by setting length
-  attr(x, "row.names") <- .set_row_names(nrow)
-  x
+  .Call(`tibble_tbl_subassign_col`, x, j, value)
 }
 
 tbl_expand_to_nrow <- function(x, i, call = caller_env()) {
@@ -188,7 +166,7 @@ tbl_expand_to_nrow <- function(x, i, call = caller_env()) {
   if (new_nrow != nrow) {
     # FIXME: vec_expand()?
     i_expand <- c(seq_len(nrow), rep(NA_integer_, new_nrow - nrow))
-    x <- vec_slice(x, i_expand)
+    x <- tibble_row_slice(x, i_expand)
   }
 
   x
