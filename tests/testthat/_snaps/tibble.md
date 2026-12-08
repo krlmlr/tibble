@@ -24,4 +24,64 @@
       * Size 2: Existing data.
       * Size 3: Column `c`.
       i Only values of size one are recycled.
+    Code
+      tibble(a = 1:3, .rows = c(1L, 5L))
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is c(1L, 5L).
+    Code
+      tibble(a = 1:3, .rows = 1.5)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is 1.5.
+    Code
+      tibble(.rows = -1)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is -1.
+    Code
+      tibble(a = 1, .rows = -1)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is -1.
+    Code
+      tibble(a = 1, .rows = NA_integer_)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is NA_integer_.
+    Code
+      tibble(.rows = NA_real_)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is NA_real_.
+    Code
+      tibble(a = 1, .rows = integer())
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is integer(0).
+    Code
+      tibble(.rows = 2^31)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is 2147483648.
+    Code
+      tibble(a = 1, .rows = 2^31)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is 2147483648.
+    Code
+      tibble(a = 1, .rows = Inf)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is Inf.
 
