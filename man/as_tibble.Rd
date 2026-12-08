@@ -61,7 +61,8 @@ as_tibble_col(x, column_name = "value")
 
 \item{...}{Unused, for extensibility.}
 
-\item{.rows}{The number of rows, useful to create a 0-column tibble or just as an additional check.}
+\item{.rows}{The number of rows, useful to create a 0-column tibble or just as an additional check.
+A number must be a single nonnegative whole number smaller than 2^31, the default \code{NULL} takes the size from the columns.}
 
 \item{.name_repair}{Treatment of problematic column names:
 \itemize{
