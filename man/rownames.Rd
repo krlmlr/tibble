@@ -45,6 +45,8 @@ Note that this will remove any existing row names.
 
 For a tibble, \code{\link[=as.data.frame]{as.data.frame()}} ignores the \code{row.names} argument.
 Use \code{column_to_rownames()} to set row names from a column during conversion.
+Row names a tibble already carries are dropped by \code{\link[=as.data.frame]{as.data.frame()}} as well,
+so \code{column_to_rownames()} is the way to get row names on the result.
 }
 \examples{
 # Detect row names ----------------------------------------------------
