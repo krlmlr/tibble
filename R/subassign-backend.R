@@ -145,47 +145,13 @@ vectbl_recycle_rhs_cols <- function(value, ncol, call) {
 }
 
 tbl_subassign_col <- function(x, j, value) {
-  # `x` is an unclassed tibble here, tibble_col_modify() needs a data frame
-  x <- new_data_frame(x, n = fast_nrow(x))
-
-  # Fix order
-  order_j <- order(j)
-  value <- value[order_j]
-  j <- j[order_j]
-
-  # tibble_col_modify
-
-  # Adapt to interface
-  names(value) <- names(j)
-
-  # New names
-  tweak_names <- (j > length(x))
-  need_tweak_names <- any(tweak_names)
-
-  if (need_tweak_names) {
-    new_names <- names(x)
-    new_names[j[tweak_names]] <- names(j)[tweak_names]
-
-    # New names ("" means appending at end)
-    names(value)[tweak_names] <- ""
-
-    # Removed names, use vapply() for speed
-    col_is_null <- vapply(value, is.null, NA)
-    if (any(col_is_null)) {
-      new_names <- new_names[-j[col_is_null]]
-    }
+  if (length(j) > 1) {
+    order_j <- order(j)
+    value <- value[order_j]
+    j <- j[order_j]
   }
 
-  out <- tibble_col_modify(x, value)
-
-  # The caller works with unclassed tibbles
-  out <- unclass(out)
-
-  if (need_tweak_names) {
-    names(out) <- new_names
-  }
-
-  return(out)
+  .Call(`tibble_tbl_subassign_col`, x, j, value)
 }
 
 tbl_expand_to_nrow <- function(x, i, call = caller_env()) {
