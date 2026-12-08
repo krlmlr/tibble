@@ -142,6 +142,8 @@ new_tbl()
 
 </td></tr></tbody></table>
 
+
+
 For subset assignment (subassignment, for short), we need a fresh copy of the data for each test.
 The `with_*()` functions (omitted here for brevity) allow for a more concise notation.
 These functions take an assignment expression, execute it on a fresh copy of the data, and return the data for printing.
@@ -246,7 +248,7 @@ identical(df2[["df"]], .subset2(df2, "df"))
 </td><td>
 
 ``` r
-identical(tbl2[["tbl"]], .subset2(tbl2, "tbl"))
+identical(tbl2[["df"]], .subset2(tbl2, "df"))
 #> [1] TRUE
 ```
 
@@ -501,7 +503,7 @@ tbl[[Inf]]
 
 </td></tr></tbody></table>
 
-Character OOB access is silent because a common package idiom is to check for the absence of a column with `is.null(df[[var]])`.
+Character OOB access is silent because a common package idiom is to check for the absence of a column with `is.null(tbl[[var]])`.
 
 <table class="dftbl"><tbody><tr style="vertical-align:top"><td>
 
@@ -612,7 +614,7 @@ identical(tbl2$m, tbl2[["m"]])
 </td></tr></tbody></table>
 
 Unlike data frames, tibbles do not partially match names.
-Because `df$x` is rarely used in packages, it can raise a warning:
+Because `tbl$x` is rarely used in packages, it can raise a warning:
 
 <table class="dftbl"><tbody><tr style="vertical-align:top"><td>
 
@@ -726,7 +728,7 @@ tbl[c(1, 1)]
 
 For tibbles with repeated column names, subsetting by name uses the first matching column.
 
-`nrow(df[j])` equals `nrow(df)`.
+`nrow(tbl[j])` equals `nrow(tbl)`.
 
 <table class="dftbl"><tbody><tr style="vertical-align:top"><td>
 
@@ -1296,9 +1298,10 @@ A more efficient implementation of `x[[i, j]]` would check that `j` is a scalar 
 
 
 ``` r
-df[[1, 1]]
+tbl[[1, 1]]
 #> [1] 1
-df[[1, 3]]
+tbl[[1, 3]]
+#> [[1]]
 #> [1] 9
 ```
 
@@ -1852,7 +1855,7 @@ with_tbl(tbl[[5]] <- 0)
 
 <!-- HW: should we permitted oob assignment with numeric j? It's a bit weird to create a column with unknonw column -->
 
-`df[[j]] <- a` replaces the complete column so can change the type.
+`tbl[[j]] <- a` replaces the complete column so can change the type.
 
 <table class="dftbl"><tbody><tr style="vertical-align:top"><td>
 

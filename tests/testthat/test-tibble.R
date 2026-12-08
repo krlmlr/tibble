@@ -252,5 +252,37 @@ test_that("output test", {
     tibble(a = 1, a = 1)
     tibble(a = new_environment())
     tibble(a = 1, b = 2:3, c = 4:6, d = 7:10)
+    tibble(a = 1:3, .rows = c(1L, 5L))
+    tibble(a = 1:3, .rows = 1.5)
+    tibble(.rows = -1)
+    tibble(a = 1, .rows = -1)
+    tibble(a = 1, .rows = NA_integer_)
+    tibble(.rows = NA_real_)
+    tibble(a = 1, .rows = integer())
+    tibble(.rows = 2^31)
+    tibble(a = 1, .rows = 2^31)
+    tibble(a = 1, .rows = Inf)
   })
+})
+
+test_that("valid `.rows` is accepted and invalid numeric `.rows` is classed", {
+  expect_identical(tibble(.rows = NULL), new_tibble(list(), nrow = 0L))
+  expect_identical(tibble(.rows = 0), new_tibble(list(), nrow = 0L))
+  expect_identical(tibble(.rows = 2), new_tibble(list(), nrow = 2L))
+  expect_identical(tibble(.rows = 2L), new_tibble(list(), nrow = 2L))
+  expect_identical(tibble(a = 1, .rows = 2), tibble(a = c(1, 1)))
+  expect_identical(tibble(a = 1:3, .rows = 1), tibble(a = 1:3))
+  expect_identical(tibble(.rows = c(x = 2)), new_tibble(list(), nrow = 2L))
+  expect_identical(nrow(tibble(.rows = 2^31 - 1)), .Machine$integer.max)
+  # Not numeric, but worked before the check was added
+  expect_identical(tibble(a = 1:3, .rows = TRUE), tibble(a = 1:3))
+
+  expect_error(
+    tibble(a = 1, .rows = 1.5),
+    class = "tibble_error_bad_rows_arg"
+  )
+  expect_error(
+    tibble(a = 1, .rows = 2^31),
+    class = "tibble_error_bad_rows_arg"
+  )
 })
