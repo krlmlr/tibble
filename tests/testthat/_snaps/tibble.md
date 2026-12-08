@@ -29,7 +29,7 @@
     Condition
       Error in `tibble()`:
       ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
-      x `.rows` is c(1L, 5L).
+      x `.rows` is of class <integer> and length 2.
     Code
       tibble(a = 1:3, .rows = 1.5)
     Condition
@@ -65,7 +65,7 @@
     Condition
       Error in `tibble()`:
       ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
-      x `.rows` is integer(0).
+      x `.rows` is of class <integer> and length 0.
     Code
       tibble(.rows = 2^31)
     Condition
@@ -84,4 +84,49 @@
       Error in `tibble()`:
       ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
       x `.rows` is Inf.
+
+# `.rows` of the wrong length or `NA` is rejected for any atomic type
+
+    Code
+      tibble(.rows = NA)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is NA.
+    Code
+      tibble(a = 1, .rows = NA)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is NA.
+    Code
+      tibble(a = 1:3, .rows = NA_character_)
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is NA_character_.
+    Code
+      tibble(a = 1:3, .rows = logical())
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is of class <logical> and length 0.
+    Code
+      tibble(a = 1:3, .rows = c(TRUE, TRUE))
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is of class <logical> and length 2.
+    Code
+      tibble(a = 1:3, .rows = character())
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is of class <character> and length 0.
+    Code
+      tibble(.rows = seq(0.5, 60, by = 0.37))
+    Condition
+      Error in `tibble()`:
+      ! `.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.
+      x `.rows` is of class <numeric> and length 161.
 
