@@ -1309,7 +1309,6 @@ A more efficient implementation of `x[[i, j]]` would check that `j` is a scalar 
 tbl[[1, 1]]
 #> [1] 1
 tbl[[1, 3]]
-#> [[1]]
 #> [1] 9
 ```
 
