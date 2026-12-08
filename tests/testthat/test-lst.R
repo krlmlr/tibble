@@ -21,13 +21,15 @@ test_that("lst supports duplicate names (#291)", {
 })
 
 test_that("lst does not warn when subsetting earlier elements", {
-  expect_no_warning(
-    expect_identical(lst(a = 1, b = 2, c = 3), list(a = 1, b = 2, c = 3))
+  expect_warning(
+    expect_identical(lst(a = 1, b = 2, c = 3), list(a = 1, b = 2, c = 3)),
+    NA
   )
-  expect_no_warning(
+  expect_warning(
     expect_identical(
       lst(a = 1, a = a + 1, b = NULL, c = a + 1, d = c),
       list(a = 1, a = 2, b = NULL, c = 3, d = 3)
-    )
+    ),
+    NA
   )
 })
