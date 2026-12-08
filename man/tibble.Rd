@@ -30,7 +30,7 @@ To refer explicitly to objects in the calling environment, use \code{\link[rlang
 e.g. \code{!!.data} or \code{.env$.data} for the special case of an object named \code{.data}.}
 
 \item{.rows}{The number of rows, useful to create a 0-column tibble or just as an additional check.
-A number must be a single nonnegative whole number smaller than 2^31, the default \code{NULL} takes the size from the columns.}
+\code{tibble()} requires a numeric \code{.rows} to be a single nonnegative whole number smaller than 2^31.}
 
 \item{.name_repair}{Treatment of problematic column names:
 \itemize{

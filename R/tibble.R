@@ -32,7 +32,7 @@
 #'   To refer explicitly to objects in the calling environment, use [`!!`] or [.env],
 #'   e.g. `!!.data` or `.env$.data` for the special case of an object named `.data`.
 #' @param .rows The number of rows, useful to create a 0-column tibble or just as an additional check.
-#'   A number must be a single nonnegative whole number smaller than 2^31, the default `NULL` takes the size from the columns.
+#'   `tibble()` requires a numeric `.rows` to be a single nonnegative whole number smaller than 2^31.
 #' @param .name_repair Treatment of problematic column names:
 #'   * `"minimal"`: No name repair or checks, beyond basic existence,
 #'   * `"unique"`: Make sure names are unique and not empty,
