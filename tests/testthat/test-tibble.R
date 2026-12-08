@@ -286,3 +286,20 @@ test_that("valid `.rows` is accepted and invalid numeric `.rows` is classed", {
     class = "tibble_error_bad_rows_arg"
   )
 })
+
+test_that("`.rows` of the wrong length or `NA` is rejected for any atomic type", {
+  expect_snapshot(error = TRUE, {
+    tibble(.rows = NA)
+    tibble(a = 1, .rows = NA)
+    tibble(a = 1:3, .rows = NA_character_)
+    tibble(a = 1:3, .rows = logical())
+    tibble(a = 1:3, .rows = c(TRUE, TRUE))
+    tibble(a = 1:3, .rows = character())
+    tibble(.rows = seq(0.5, 60, by = 0.37))
+  })
+})
+
+test_that("non-numeric scalar `.rows` that compares equal to one still works", {
+  expect_identical(tibble(a = 1:3, .rows = TRUE), tibble(a = 1:3))
+  expect_identical(tibble(a = 1:3, .rows = "1"), tibble(a = 1:3))
+})
