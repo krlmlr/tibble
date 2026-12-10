@@ -104,7 +104,7 @@ tbl_subassign <- function(
     }
   }
 
-  vectbl_restore(xo, x)
+  tibble_reconstruct(xo, x)
 }
 
 vectbl_recycle_rhs_rows <- function(value, nrow, i_arg, value_arg, call) {
@@ -166,7 +166,7 @@ tbl_expand_to_nrow <- function(x, i, call = caller_env()) {
   if (new_nrow != nrow) {
     # FIXME: vec_expand()?
     i_expand <- c(seq_len(nrow), rep(NA_integer_, new_nrow - nrow))
-    x <- vec_slice(x, i_expand)
+    x <- tibble_row_slice(x, i_expand)
   }
 
   x
