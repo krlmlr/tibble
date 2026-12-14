@@ -110,6 +110,31 @@
       New names:
       * `if` -> `.if`
 
+# as_tibble_row() applies `.name_repair` to bare lists
+
+    Code
+      as_tibble_row(list(a = 1, a = 2), .name_repair = "unique")
+    Message
+      New names:
+      * `a` -> `a...1`
+      * `a` -> `a...2`
+    Output
+      # A tibble: 1 x 2
+        a...1 a...2
+        <dbl> <dbl>
+      1     1     2
+    Code
+      as_tibble_row(list(1, `a b` = 2), .name_repair = "universal")
+    Message
+      New names:
+      * `` -> `...1`
+      * `a b` -> `a.b`
+    Output
+      # A tibble: 1 x 2
+         ...1   a.b
+        <dbl> <dbl>
+      1     1     2
+
 # creates col names with name repair
 
     Code
