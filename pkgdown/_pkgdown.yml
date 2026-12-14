@@ -81,6 +81,7 @@ articles:
   - wip/subassign
 
 news:
+  cran_dates: false
   releases:
   - text: "Version 3.0.0"
     href: https://www.tidyverse.org/blog/2020/04/tibble-3-0-0/
