@@ -189,19 +189,19 @@ NULL
     }
   }
 
-  if (is.null(i)) {
-    nrow <- fast_nrow(x)
-  } else {
+  if (!is.null(j)) {
+    xo <- new_data_frame(xo, n = fast_nrow(x))
+  }
+
+  if (!is.null(i)) {
     i <- vectbl_as_row_index(i, x, i_arg)
-    xo <- lapply(xo, vec_slice, i = i)
-    nrow <- length(i)
+    xo <- tibble_row_slice(xo, i)
   }
 
   if (drop && length(xo) == 1L) {
     tbl_subset2(xo, 1L, j_arg)
   } else {
-    attr(xo, "row.names") <- .set_row_names(nrow)
-    vectbl_restore(xo, x)
+    tibble_reconstruct(xo, x)
   }
 }
 
@@ -410,12 +410,6 @@ fix_oob_invalid <- function(i, is_na_orig) {
 
 fast_nrow <- function(x) {
   .row_names_info(x, 2L)
-}
-
-# External ----------------------------------------------------------------
-
-vectbl_restore <- function(xo, x) {
-  .Call(`tibble_restore_impl`, xo, x)
 }
 
 # Errors ------------------------------------------------------------------
