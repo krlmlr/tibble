@@ -4,7 +4,6 @@
 # It then commits the development bump and merges or closes the checklist pull request, where those are still open.
 # A run without such a draft release does nothing.
 # Nightly, and by hand with `gh workflow run release-status.yaml --repo tidyverse/tibble [-f dry-run=true]`.
-# Only on tidyverse/tibble: in a fork, the job is skipped.
 on:
   schedule:
     - cron: "43 5 * * *"
@@ -21,7 +20,6 @@ permissions: {}
 
 jobs:
   release-status:
-    if: github.repository == 'tidyverse/tibble'
     uses: krlmlr/r-release-actions/.github/workflows/release-status.yaml@main
     permissions:
       contents: write
