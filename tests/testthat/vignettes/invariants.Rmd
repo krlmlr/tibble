@@ -87,7 +87,7 @@ Results of the same code for data frames and tibbles are presented side by side:
 #| label: show
 #| dftbl: true
 #| dftbl_always: true
-new_df()
+new_tbl()
 ```
 
 If the results are identical (after converting to a data frame if necessary), only the tibble result is shown.
@@ -126,7 +126,14 @@ tbl2 <- new_tbl2()
 ```{r}
 #| label: show-compare-2
 #| dftbl: true
-new_df()
+new_tbl()
+```
+
+```{r}
+#| label: check-0
+#| dftbl: true
+#| include: false
+stopifnot(identical(tbl, new_tbl()))
 ```
 
 For subset assignment (subassignment, for short), we need a fresh copy of the data for each test.
@@ -187,7 +194,7 @@ with_tbl2 <- function(code) {
 ```{r}
 #| label: with-demo
 #| dftbl: true
-with_df(df$n <- rev(df$n), verbose = TRUE)
+with_tbl(tbl$n <- rev(tbl$n), verbose = TRUE)
 ```
 
 ## Column extraction
@@ -199,8 +206,8 @@ with_df(df$n <- rev(df$n), verbose = TRUE)
 ```{r}
 #| label: double-bracket-equivalent-to-subset2
 #| dftbl: true
-df[[1]]
-.subset2(df, 1)
+tbl[[1]]
+.subset2(tbl, 1)
 ```
 
 
@@ -209,8 +216,8 @@ df[[1]]
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-identical(df[[3]], .subset2(df, 3))
-identical(df2[["df"]], .subset2(df2, "df"))
+identical(tbl[[3]], .subset2(tbl, 3))
+identical(tbl2[["df"]], .subset2(tbl2, "df"))
 ```
 
 NB: `x[[j]]` always returns an object of size `nrow(x)` if the column exists.
@@ -220,10 +227,10 @@ NB: `x[[j]]` always returns an object of size `nrow(x)` if the column exists.
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-vec_size(df[[1]])
-vec_size(df[[3]])
-vec_size(df2[[1]])
-vec_size(df2[[2]])
+vec_size(tbl[[1]])
+vec_size(tbl[[3]])
+vec_size(tbl2[[1]])
+vec_size(tbl2[[2]])
 ```
 
 `j` must be a single number or a string, as enforced by `.subset2(x, j)`.
@@ -231,10 +238,10 @@ vec_size(df2[[2]])
 ```{r}
 #| label: double-bracket-requires-scalar-j-index
 #| dftbl: true
-df[[1:2]]
-df[[c("n", "c")]]
-df[[TRUE]]
-df[[mean]]
+tbl[[1:2]]
+tbl[[c("n", "c")]]
+tbl[[TRUE]]
+tbl[[mean]]
 ```
 
 `NA` indexes, numeric out-of-bounds (OOB) values, and non-integers throw an error:
@@ -242,21 +249,21 @@ df[[mean]]
 ```{r}
 #| label: double-bracket-j-oob-numeric
 #| dftbl: true
-df[[NA]]
-df[[NA_character_]]
-df[[NA_integer_]]
-df[[-1]]
-df[[4]]
-df[[1.5]]
-df[[Inf]]
+tbl[[NA]]
+tbl[[NA_character_]]
+tbl[[NA_integer_]]
+tbl[[-1]]
+tbl[[4]]
+tbl[[1.5]]
+tbl[[Inf]]
 ```
 
-Character OOB access is silent because a common package idiom is to check for the absence of a column with `is.null(df[[var]])`.
+Character OOB access is silent because a common package idiom is to check for the absence of a column with `is.null(tbl[[var]])`.
 
 ```{r}
 #| label: double-bracket-j-oob-character
 #| dftbl: true
-df[["x"]]
+tbl[["x"]]
 ```
 
 ### Definition of `x$name`
@@ -266,9 +273,9 @@ df[["x"]]
 ```{r}
 #| label: dollar-equivalent-to-subset
 #| dftbl: true
-df$n
-df$"n"
-df[["n"]]
+tbl$n
+tbl$"n"
+tbl[["n"]]
 ```
 
 ```{r}
@@ -276,19 +283,19 @@ df[["n"]]
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-identical(df$li, df[["li"]])
-identical(df2$tb, df2[["tb"]])
-identical(df2$m, df2[["m"]])
+identical(tbl$li, tbl[["li"]])
+identical(tbl2$tb, tbl2[["tb"]])
+identical(tbl2$m, tbl2[["m"]])
 ```
 
 Unlike data frames, tibbles do not partially match names.
-Because `df$x` is rarely used in packages, it can raise a warning:
+Because `tbl$x` is rarely used in packages, it can raise a warning:
 
 ```{r}
 #| label: dollar-equivalent-to-subset-pmatch
 #| dftbl: true
-df$l
-df$not_present
+tbl$l
+tbl$not_present
 ```
 
 ## Column subsetting
@@ -306,7 +313,7 @@ in particular `x[j][[1]]` is equal to `x[[j]]` for scalar numeric or integer `j`
 ```{r}
 #| label: bracket-j-definition
 #| dftbl: true
-df[1:2]
+tbl[1:2]
 ```
 
 When subsetting repeated indexes, the resulting column names are undefined, do not rely on them.
@@ -314,17 +321,17 @@ When subsetting repeated indexes, the resulting column names are undefined, do n
 ```{r}
 #| label: bracket-j-duplication
 #| dftbl: true
-df[c(1, 1)]
+tbl[c(1, 1)]
 ```
 
 For tibbles with repeated column names, subsetting by name uses the first matching column.
 
-`nrow(df[j])` equals `nrow(df)`.
+`nrow(tbl[j])` equals `nrow(tbl)`.
 
 ```{r}
 #| label: bracket-j-empty
 #| dftbl: true
-df[integer()]
+tbl[integer()]
 ```
 
 Tibbles support indexing by a logical matrix, but only if all values in the returned vector are compatible.
@@ -332,8 +339,8 @@ Tibbles support indexing by a logical matrix, but only if all values in the retu
 ```{r}
 #| label: bracket-j-logical-matrix
 #| dftbl: true
-df[is.na(df)]
-df[!is.na(df)]
+tbl[is.na(tbl)]
+tbl[!is.na(tbl)]
 ```
 
 ### Definition of `x[, j]`
@@ -344,8 +351,8 @@ Tibbles do not perform column extraction if `x[j]` would yield a single column.
 ```{r}
 #| label: bracket-missing-i
 #| dftbl: true
-df[, 1]
-df[, 1:2]
+tbl[, 1]
+tbl[, 1:2]
 ```
 
 ```{r}
@@ -353,8 +360,8 @@ df[, 1:2]
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-identical(df[, 2:3], df[2:3])
-identical(df2[, 1:2], df2[1:2])
+identical(tbl[, 2:3], tbl[2:3])
+identical(tbl2[, 1:2], tbl2[1:2])
 ```
 
 ### Definition of `x[, j, drop = TRUE]`
@@ -364,7 +371,7 @@ For backward compatibility, `x[, j, drop = TRUE]` performs column __extraction__
 ```{r}
 #| label: bracket-always-returns-tibble-drop
 #| dftbl: true
-df[, 1, drop = TRUE]
+tbl[, 1, drop = TRUE]
 ```
 
 ```{r}
@@ -372,9 +379,9 @@ df[, 1, drop = TRUE]
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-identical(df[, 3, drop = TRUE], df[[3]])
-identical(df2[, 1, drop = TRUE], df2[[1]])
-identical(df2[, 2, drop = TRUE], df2[[2]])
+identical(tbl[, 3, drop = TRUE], tbl[[3]])
+identical(tbl2[, 1, drop = TRUE], tbl2[[1]])
+identical(tbl2[, 2, drop = TRUE], tbl2[[2]])
 ```
 
 ## Row subsetting
@@ -390,7 +397,7 @@ For efficiency and backward compatibility, `i` is converted to an integer vector
 ```{r}
 #| label: bracket-i
 #| dftbl: true
-df[3, ]
+tbl[3, ]
 ```
 
 This means that `i` must be a numeric vector, or a logical vector of length `nrow(x)` or 1.
@@ -399,9 +406,9 @@ For compatibility, `i` can also be a character vector containing positive number
 ```{r}
 #| label: bracket-i-wrong-type
 #| dftbl: true
-df[mean, ]
-df[list(1), ]
-df["1", ]
+tbl[mean, ]
+tbl[list(1), ]
+tbl["1", ]
 ```
 
 Exception: OOB values generate warnings instead of errors:
@@ -409,8 +416,8 @@ Exception: OOB values generate warnings instead of errors:
 ```{r}
 #| label: bracket-i-oob
 #| dftbl: true
-df[10, ]
-df["x", ]
+tbl[10, ]
+tbl["x", ]
 ```
 
 
@@ -420,7 +427,7 @@ Unlike data frames, only logical vectors of length 1 are recycled.
 ```{r}
 #| label: bracket-i-recycle
 #| dftbl: true
-df[c(TRUE, FALSE), ]
+tbl[c(TRUE, FALSE), ]
 ```
 
 NB: scalar logicals are recycled, but scalar numerics are not.
@@ -429,8 +436,8 @@ That makes the `x[NA, ]` and `x[NA_integer_, ]` return different results.
 ```{r}
 #| label: bracket-i-na
 #| dftbl: true
-df[NA, ]
-df[NA_integer_, ]
+tbl[NA, ]
+tbl[NA_integer_, ]
 ```
 
 ### Definition of `x[i, , drop = TRUE]`
@@ -440,7 +447,7 @@ df[NA_integer_, ]
 ```{r}
 #| label: bracket-i-drop
 #| dftbl: true
-df[1, , drop = TRUE]
+tbl[1, , drop = TRUE]
 ```
 
 <!-- TODO: soft-deprecate -->
@@ -464,11 +471,11 @@ df[1, , drop = TRUE]
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-df[1, 1]
-df[1, ][1]
-identical(df[1, 2:3], df[2:3][1, ])
-identical(df[2:3, 1], df[1][2:3, ])
-identical(df2[2:3, 1:2], df2[1:2][2:3, ])
+tbl[1, 1]
+tbl[1, ][1]
+identical(tbl[1, 2:3], tbl[2:3][1, ])
+identical(tbl[2:3, 1], tbl[1][2:3, ])
+identical(tbl2[2:3, 1:2], tbl2[1:2][2:3, ])
 ```
 
 
@@ -483,8 +490,8 @@ A more efficient implementation of `x[[i, j]]` would check that `j` is a scalar 
 
 ```{r}
 #| label: bracket-bracket-i-j-equivalent-to-i-subset-then-j
-df[[1, 1]]
-df[[1, 3]]
+tbl[[1, 1]]
+tbl[[1, 3]]
 ```
 
 This implies that `j` must be a numeric or character vector of length 1.
@@ -503,10 +510,10 @@ If `a` is a vector then `x[[j]] <- a` replaces the `j`th column with value `a`.
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[[1]] <- 0)
-with_df(df[[3]] <- 4:1)
-with_df2(df2[[1]] <- 0)
-with_df2(df2[[2]] <- 4:1)
+with_tbl(tbl[[1]] <- 0)
+with_tbl(tbl[[3]] <- 4:1)
+with_tbl2(tbl2[[1]] <- 0)
+with_tbl2(tbl2[[2]] <- 4:1)
 ```
 
 ```{r}
@@ -514,8 +521,8 @@ with_df2(df2[[2]] <- 4:1)
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[[1]] <- 0)
-with_df(df[["c"]] <- 0)
+with_tbl(tbl[[1]] <- 0)
+with_tbl(tbl[["c"]] <- 0)
 ```
 
 ```{r}
@@ -523,14 +530,14 @@ with_df(df[["c"]] <- 0)
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[[TRUE]] <- 0)
-with_df(df[[1:3]] <- 0)
-with_df(df[[c("n", "c")]] <- 0)
-with_df(df[[FALSE]] <- 0)
-with_df(df[[1:2]] <- 0)
-with_df(df[[NA_integer_]] <- 0)
-with_df(df[[NA]] <- 0)
-with_df(df[[NA_character_]] <- 0)
+with_tbl(tbl[[TRUE]] <- 0)
+with_tbl(tbl[[1:3]] <- 0)
+with_tbl(tbl[[c("n", "c")]] <- 0)
+with_tbl(tbl[[FALSE]] <- 0)
+with_tbl(tbl[[1:2]] <- 0)
+with_tbl(tbl[[NA_integer_]] <- 0)
+with_tbl(tbl[[NA]] <- 0)
+with_tbl(tbl[[NA_character_]] <- 0)
 ```
 
 `a` is recycled to the same size as `x` so must have size `nrow(x)` or 1.
@@ -540,9 +547,9 @@ Recycling also works for list, data frame, and matrix columns.
 ```{r}
 #| label: double-bracket-assign-recycle
 #| dftbl: true
-with_df(df[["li"]] <- list(0))
-with_df2(df2[["tb"]] <- df[1, ])
-with_df2(df2[["m"]] <- df2[["m"]][1, , drop = FALSE])
+with_tbl(tbl[["li"]] <- list(0))
+with_tbl2(tbl2[["tb"]] <- tbl[1, ])
+with_tbl2(tbl2[["m"]] <- tbl2[["m"]][1, , drop = FALSE])
 ```
 
 ```{r}
@@ -550,10 +557,10 @@ with_df2(df2[["m"]] <- df2[["m"]][1, , drop = FALSE])
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[[1]] <- 1)
-with_df(df[[1]] <- 4:1)
-with_df(df[[1]] <- 3:1)
-with_df(df[[1]] <- 2:1)
+with_tbl(tbl[[1]] <- 1)
+with_tbl(tbl[[1]] <- 4:1)
+with_tbl(tbl[[1]] <- 3:1)
+with_tbl(tbl[[1]] <- 2:1)
 ```
 
 `j` must be a scalar numeric or a string, and cannot be `NA`.
@@ -562,25 +569,25 @@ If `j` is OOB, a new column is added on the right hand side, with name repair if
 ```{r}
 #| label: double-bracket-assign-supports-new
 #| dftbl: true
-with_df(df[["x"]] <- 0)
-with_df(df[[4]] <- 0)
-with_df(df[[5]] <- 0)
+with_tbl(tbl[["x"]] <- 0)
+with_tbl(tbl[[4]] <- 0)
+with_tbl(tbl[[5]] <- 0)
 ```
 
 <!-- HW: should we permitted oob assignment with numeric j? It's a bit weird to create a column with unknonw column -->
 
-`df[[j]] <- a` replaces the complete column so can change the type.
+`tbl[[j]] <- a` replaces the complete column so can change the type.
 
 ```{r}
 #| label: double-bracket-assign-supports-type-change
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[[1]] <- df[[2]])
-with_df(df[[2]] <- df[[3]])
-with_df(df[[3]] <- df2[[1]])
-with_df2(df2[[1]] <- df2[[2]])
-with_df2(df2[[2]] <- df[[1]])
+with_tbl(tbl[[1]] <- tbl[[2]])
+with_tbl(tbl[[2]] <- tbl[[3]])
+with_tbl(tbl[[3]] <- tbl2[[1]])
+with_tbl2(tbl2[[1]] <- tbl2[[2]])
+with_tbl2(tbl2[[2]] <- tbl[[1]])
 ```
 
 `[[<-` supports removing a column by assigning `NULL` to it.
@@ -590,8 +597,8 @@ with_df2(df2[[2]] <- df[[1]])
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[[1]] <- NULL)
-with_df2(df2[[2]] <- NULL)
+with_tbl(tbl[[1]] <- NULL)
+with_tbl2(tbl2[[2]] <- NULL)
 ```
 
 Removing a nonexistent column is a no-op.
@@ -601,7 +608,7 @@ Removing a nonexistent column is a no-op.
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[["q"]] <- NULL)
+with_tbl(tbl[["q"]] <- NULL)
 ```
 
 ### Definition of `x$name <- a`
@@ -613,8 +620,8 @@ with_df(df[["q"]] <- NULL)
 ```{r}
 #| label: dollar-equivalent-to-subset-assign
 #| dftbl: true
-with_df(df$n <- 0)
-with_df(df[["n"]] <- 0)
+with_tbl(tbl$n <- 0)
+with_tbl(tbl[["n"]] <- 0)
 ```
 
 ```{r}
@@ -622,7 +629,7 @@ with_df(df[["n"]] <- 0)
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df$"n" <- 0)
+with_tbl(tbl$"n" <- 0)
 ```
 
 `$<-` does not perform partial matching.
@@ -630,8 +637,8 @@ with_df(df$"n" <- 0)
 ```{r}
 #| label: dollar-equivalent-to-subset-assign-pmatch
 #| dftbl: true
-with_df(df$l <- 0)
-with_df(df[["l"]] <- 0)
+with_tbl(tbl$l <- 0)
+with_tbl(tbl[["l"]] <- 0)
 ```
 
 ## Column subassignment: `x[j] <- a`
@@ -647,8 +654,8 @@ then `x[j] <- a` is equivalent to `x[[j[[1]]] <- a[[1]]`, `x[[j[[2]]]] <- a[[2]]
 ```{r}
 #| label: bracket-assign-def
 #| dftbl: true
-with_df(df[1:2] <- list("x", 4:1))
-with_df(df[c("li", "x", "c")] <- list("x", 4:1, NULL))
+with_tbl(tbl[1:2] <- list("x", 4:1))
+with_tbl(tbl[c("li", "x", "c")] <- list("x", 4:1, NULL))
 ```
 
 If `length(a)` equals 1, then it is recycled to the same length as `j`.
@@ -656,9 +663,9 @@ If `length(a)` equals 1, then it is recycled to the same length as `j`.
 ```{r}
 #| label: bracket-assign-recycles
 #| dftbl: true
-with_df(df[1:2] <- list(1))
-with_df(df[1:2] <- list(0, 0, 0))
-with_df(df[1:3] <- list(0, 0))
+with_tbl(tbl[1:2] <- list(1))
+with_tbl(tbl[1:2] <- list(0, 0, 0))
+with_tbl(tbl[1:3] <- list(0, 0))
 ```
 
 An attempt to update the same column twice gives an error.
@@ -666,7 +673,7 @@ An attempt to update the same column twice gives an error.
 ```{r}
 #| label: bracket-assign-multiple
 #| dftbl: true
-with_df(df[c(1, 1)] <- list(1, 2))
+with_tbl(tbl[c(1, 1)] <- list(1, 2))
 ```
 
 If `a` contains `NULL` values, the corresponding columns are removed *after* updating
@@ -675,7 +682,7 @@ If `a` contains `NULL` values, the corresponding columns are removed *after* upd
 ```{r}
 #| label: bracket-assign-remove
 #| dftbl: true
-with_df(df[1:2] <- list(NULL, 4:1))
+with_tbl(tbl[1:2] <- list(NULL, 4:1))
 ```
 
 `NA` indexes are not supported.
@@ -685,9 +692,9 @@ with_df(df[1:2] <- list(NULL, 4:1))
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[NA] <- list("x"))
-with_df(df[NA_integer_] <- list("x"))
-with_df(df[NA_character_] <- list("x"))
+with_tbl(tbl[NA] <- list("x"))
+with_tbl(tbl[NA_integer_] <- list("x"))
+with_tbl(tbl[NA_character_] <- list("x"))
 ```
 
 Just like column updates, `[<-` supports changing the type of an existing column.
@@ -697,11 +704,11 @@ Just like column updates, `[<-` supports changing the type of an existing column
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[1] <- df[2])
-with_df(df[2] <- df[3])
-with_df(df[3] <- df2[1])
-with_df2(df2[1] <- df2[2])
-with_df2(df2[2] <- df[1])
+with_tbl(tbl[1] <- tbl[2])
+with_tbl(tbl[2] <- tbl[3])
+with_tbl(tbl[3] <- tbl2[1])
+with_tbl2(tbl2[1] <- tbl2[2])
+with_tbl2(tbl2[2] <- tbl[1])
 ```
 
 Appending columns at the end (without gaps) is supported.
@@ -710,10 +717,10 @@ The name of new columns is determined by the LHS, the RHS, or by name repair (in
 ```{r}
 #| label: bracket-assign-names
 #| dftbl: true
-with_df(df[c("x", "y")] <- tibble("x", x = 4:1))
-with_df(df[3:4] <- list("x", x = 4:1))
-with_df(df[4] <- list(4:1))
-with_df(df[5] <- list(4:1))
+with_tbl(tbl[c("x", "y")] <- tibble("x", x = 4:1))
+with_tbl(tbl[3:4] <- list("x", x = 4:1))
+with_tbl(tbl[4] <- list(4:1))
+with_tbl(tbl[5] <- list(4:1))
 ```
 
 Tibbles support indexing by a logical matrix, but only for a scalar RHS, and if all columns updated are compatible with the value assigned.
@@ -721,9 +728,9 @@ Tibbles support indexing by a logical matrix, but only for a scalar RHS, and if 
 ```{r}
 #| label: bracket-j-assign-logical-matrix
 #| dftbl: true
-with_df(df[is.na(df)] <- 4)
-with_df(df[is.na(df)] <- 1:2)
-with_df(df[matrix(c(rep(TRUE, 5), rep(FALSE, 7)), ncol = 3)] <- 4)
+with_tbl(tbl[is.na(tbl)] <- 4)
+with_tbl(tbl[is.na(tbl)] <- 1:2)
+with_tbl(tbl[matrix(c(rep(TRUE, 5), rep(FALSE, 7)), ncol = 3)] <- 4)
 ```
 
 ### `a` is a matrix or array
@@ -735,12 +742,12 @@ If `is.array(a)` and `any(dim(a)[-1:-2] != 1)`, an error is thrown.
 ```{r}
 #| label: bracket-assign-array
 #| dftbl: true
-with_df(df[1:2] <- matrix(8:1, ncol = 2))
-with_df(df[1:3, 1:2] <- matrix(6:1, ncol = 2))
-with_df(df[1:2] <- array(4:1, dim = c(4, 1, 1)))
-with_df(df[1:2] <- array(8:1, dim = c(4, 2, 1)))
-with_df(df[1:2] <- array(8:1, dim = c(2, 1, 4)))
-with_df(df[1:2] <- array(8:1, dim = c(4, 1, 2)))
+with_tbl(tbl[1:2] <- matrix(8:1, ncol = 2))
+with_tbl(tbl[1:3, 1:2] <- matrix(6:1, ncol = 2))
+with_tbl(tbl[1:2] <- array(4:1, dim = c(4, 1, 1)))
+with_tbl(tbl[1:2] <- array(8:1, dim = c(4, 2, 1)))
+with_tbl(tbl[1:2] <- array(8:1, dim = c(2, 1, 4)))
+with_tbl(tbl[1:2] <- array(8:1, dim = c(4, 1, 2)))
 ```
 
 ### `a` is another type of vector
@@ -751,8 +758,8 @@ This is primarily provided for backward compatibility.
 ```{r}
 #| label: bracket-assign-wraps
 #| dftbl: true
-with_df(df[1] <- 0)
-with_df(df[1] <- list(0))
+with_tbl(tbl[1] <- 0)
+with_tbl(tbl[1] <- list(0))
 ```
 
 Matrices must be wrapped in `list()` before assignment to create a matrix column.
@@ -760,9 +767,9 @@ Matrices must be wrapped in `list()` before assignment to create a matrix column
 ```{r}
 #| label: bracket-assign-matrix
 #| dftbl: true
-with_df(df[1] <- list(matrix(1:8, ncol = 2)))
+with_tbl(tbl[1] <- list(matrix(1:8, ncol = 2)))
 
-with_df(df[1:2] <- list(matrix(1:8, ncol = 2)))
+with_tbl(tbl[1:2] <- list(matrix(1:8, ncol = 2)))
 ```
 
 ### `a` is `NULL`
@@ -773,9 +780,9 @@ Specifying `i` is an error.
 ```{r}
 #| label: bracket-assign-null
 #| dftbl: true
-with_df(df[1] <- NULL)
-with_df(df[, 2:3] <- NULL)
-with_df(df[1, 2:3] <- NULL)
+with_tbl(tbl[1] <- NULL)
+with_tbl(tbl[, 2:3] <- NULL)
+with_tbl(tbl[1, 2:3] <- NULL)
 ```
 
 ### `a` is not a vector
@@ -787,8 +794,8 @@ See `?vec_is` and `?vec_proxy` for details.
 ```{r}
 #| label: bracket-assign-non-vector
 #| dftbl: true
-with_df(df[1] <- mean)
-with_df(df[1] <- lm(mpg ~ wt, data = mtcars))
+with_tbl(tbl[1] <- mean)
+with_tbl(tbl[1] <- lm(mpg ~ wt, data = mtcars))
 ```
 
 <!-- HW: we need better error messages for these cases -->
@@ -802,8 +809,8 @@ with_df(df[1] <- lm(mpg ~ wt, data = mtcars))
 ```{r}
 #| label: bracket-i-assign
 #| dftbl: true
-with_df(df[2:3, ] <- df[1, ])
-with_df(df[c(FALSE, TRUE, TRUE, FALSE), ] <- df[1, ])
+with_tbl(tbl[2:3, ] <- tbl[1, ])
+with_tbl(tbl[c(FALSE, TRUE, TRUE, FALSE), ] <- tbl[1, ])
 ```
 
 ```{r}
@@ -811,15 +818,15 @@ with_df(df[c(FALSE, TRUE, TRUE, FALSE), ] <- df[1, ])
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[0:2, ] <- df[1, ])
-with_df(df[0, ] <- df[1, ])
-with_df(df[-2, ] <- df[1, ])
-with_df(df[-1:2, ] <- df[1, ])
-with_df(df[NA_integer_, ] <- df[1, ])
-with_df2(df2[NA_integer_, ] <- df2[1, ])
-with_df(df[TRUE, ] <- df[1, ])
-with_df(df[FALSE, ] <- df[1, ])
-with_df(df[NA, ] <- df[1, ])
+with_tbl(tbl[0:2, ] <- tbl[1, ])
+with_tbl(tbl[0, ] <- tbl[1, ])
+with_tbl(tbl[-2, ] <- tbl[1, ])
+with_tbl(tbl[-1:2, ] <- tbl[1, ])
+with_tbl(tbl[NA_integer_, ] <- tbl[1, ])
+with_tbl2(tbl2[NA_integer_, ] <- tbl2[1, ])
+with_tbl(tbl[TRUE, ] <- tbl[1, ])
+with_tbl(tbl[FALSE, ] <- tbl[1, ])
+with_tbl(tbl[NA, ] <- tbl[1, ])
 ```
 
 Only values of size one can be recycled.
@@ -827,9 +834,9 @@ Only values of size one can be recycled.
 ```{r}
 #| label: bracket-i-recycle-assign
 #| dftbl: true
-with_df(df[2:3, ] <- df[1, ])
-with_df(df[2:3, ] <- list(df$n[1], df$c[1:2], df$li[1]))
-with_df(df[2:4, ] <- df[1:2, ])
+with_tbl(tbl[2:3, ] <- tbl[1, ])
+with_tbl(tbl[2:3, ] <- list(tbl$n[1], tbl$c[1:2], tbl$li[1]))
+with_tbl(tbl[2:4, ] <- tbl[1:2, ])
 ```
 
 ```{r}
@@ -837,8 +844,8 @@ with_df(df[2:4, ] <- df[1:2, ])
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df2(df2[2:4, ] <- df2[1, ])
-with_df2(df2[2:4, ] <- df2[2:3, ])
+with_tbl2(tbl2[2:4, ] <- tbl2[1, ])
+with_tbl2(tbl2[2:4, ] <- tbl2[2:3, ])
 ```
 
 For compatibility, only a warning is issued for indexing beyond the number of rows.
@@ -847,12 +854,12 @@ Appending rows right at the end of the existing data is supported, without warni
 ```{r}
 #| label: bracket-i-oob-num
 #| dftbl: true
-with_df(df[5, ] <- df[1, ])
-with_df(df[5:7, ] <- df[1, ])
-with_df(df[6, ] <- df[1, ])
-with_df(df[-5, ] <- df[1, ])
-with_df(df[-(5:7), ] <- df[1, ])
-with_df(df[-6, ] <- df[1, ])
+with_tbl(tbl[5, ] <- tbl[1, ])
+with_tbl(tbl[5:7, ] <- tbl[1, ])
+with_tbl(tbl[6, ] <- tbl[1, ])
+with_tbl(tbl[-5, ] <- tbl[1, ])
+with_tbl(tbl[-(5:7), ] <- tbl[1, ])
+with_tbl(tbl[-6, ] <- tbl[1, ])
 ```
 
 For compatibility, `i` can also be a character vector containing positive numbers.
@@ -860,7 +867,7 @@ For compatibility, `i` can also be a character vector containing positive number
 ```{r}
 #| label: bracket-i-character
 #| dftbl: true
-with_df(df[as.character(1:3), ] <- df[1, ])
+with_tbl(tbl[as.character(1:3), ] <- tbl[1, ])
 ```
 
 ```{r}
@@ -868,10 +875,10 @@ with_df(df[as.character(1:3), ] <- df[1, ])
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[as.character(-(1:3)), ] <- df[1, ])
-with_df(df[as.character(3:5), ] <- df[1, ])
-with_df(df[as.character(-(3:5)), ] <- df[1, ])
-with_df(df[NA_character_, ] <- df[1, ])
+with_tbl(tbl[as.character(-(1:3)), ] <- tbl[1, ])
+with_tbl(tbl[as.character(3:5), ] <- tbl[1, ])
+with_tbl(tbl[as.character(-(3:5)), ] <- tbl[1, ])
+with_tbl(tbl[NA_character_, ] <- tbl[1, ])
 ```
 
 ## Row and column subassignment
@@ -889,11 +896,11 @@ Subassignment to `x[i, j]` is stricter for tibbles than for data frames.
 ```{r}
 #| label: bracket-i-data-type
 #| dftbl: true
-with_df(df[2:3, 1] <- df[1:2, 2])
-with_df(df[2:3, 2] <- df[1:2, 3])
-with_df(df[2:3, 3] <- df2[1:2, 1])
-with_df2(df2[2:3, 1] <- df2[1:2, 2])
-with_df2(df2[2:3, 2] <- df[1:2, 1])
+with_tbl(tbl[2:3, 1] <- tbl[1:2, 2])
+with_tbl(tbl[2:3, 2] <- tbl[1:2, 3])
+with_tbl(tbl[2:3, 3] <- tbl2[1:2, 1])
+with_tbl2(tbl2[2:3, 1] <- tbl2[1:2, 2])
+with_tbl2(tbl2[2:3, 2] <- tbl[1:2, 1])
 ```
 
 A notable exception is the population of a column full of `NA` (which is of type `logical`),
@@ -902,8 +909,8 @@ or the use of `NA` on the right-hand side of the assignment.
 ```{r}
 #| label: bracket-i-j-na-init
 #| dftbl: true
-with_df({df$x <- NA; df[2:3, "x"] <- 3:2})
-with_df({df[2:3, 2:3] <- NA})
+with_tbl({tbl$x <- NA; tbl[2:3, "x"] <- 3:2})
+with_tbl({tbl[2:3, 2:3] <- NA})
 ```
 
 For programming, it is always safer (and faster) to use the correct type of `NA` to initialize columns.
@@ -911,7 +918,7 @@ For programming, it is always safer (and faster) to use the correct type of `NA`
 ```{r}
 #| label: bracket-i-j-typed-na-init
 #| dftbl: true
-with_df({df$x <- NA_integer_; df[2:3, "x"] <- 3:2})
+with_tbl({tbl$x <- NA_integer_; tbl[2:3, "x"] <- 3:2})
 ```
 
 
@@ -920,9 +927,9 @@ For new columns, `x[i, j] <- a` fills the unassigned rows with `NA`.
 ```{r}
 #| label: subassign-ij-new-column
 #| dftbl: true
-with_df(df[2:3, "n"] <- 1)
-with_df(df[2:3, "x"] <- 1)
-with_df(df[2:3, "n"] <- NULL)
+with_tbl(tbl[2:3, "n"] <- 1)
+with_tbl(tbl[2:3, "x"] <- 1)
+with_tbl(tbl[2:3, "n"] <- NULL)
 ```
 
 Likewise, for new rows, `x[i, j] <- a` fills the unassigned columns with `NA`.
@@ -930,7 +937,7 @@ Likewise, for new rows, `x[i, j] <- a` fills the unassigned columns with `NA`.
 ```{r}
 #| label: append-rows-only-all-columns
 #| dftbl: true
-with_df(df[5, "n"] <- list(0L))
+with_tbl(tbl[5, "n"] <- list(0L))
 ```
 
 
@@ -948,16 +955,16 @@ An efficient implementation would check that `i` and `j` are scalar and forward 
 #| dftbl: true
 #| include: !expr eval_details
 #| eval: !expr eval_details
-with_df(df[[1, 1]] <- 0)
-with_df(df[1, ][[1]] <- 0)
-with_df(df[[1, 3]] <- list(NULL))
-with_df(df[1, ][[3]] <- list(NULL))
-with_df2(df2[[1, 1]] <- df[1, ])
-with_df2(df2[1, ][[1]] <- df[1, ])
-with_df2(df2[[1, 2]] <- t(1:4))
-with_df2(df2[1, ][[2]] <- t(1:4))
-df[[1:2, 1]]
-with_df(df[[1:2, 1]] <- 0)
+with_tbl(tbl[[1, 1]] <- 0)
+with_tbl(tbl[1, ][[1]] <- 0)
+with_tbl(tbl[[1, 3]] <- list(NULL))
+with_tbl(tbl[1, ][[3]] <- list(NULL))
+with_tbl2(tbl2[[1, 1]] <- tbl[1, ])
+with_tbl2(tbl2[1, ][[1]] <- tbl[1, ])
+with_tbl2(tbl2[[1, 2]] <- t(1:4))
+with_tbl2(tbl2[1, ][[2]] <- t(1:4))
+tbl[[1:2, 1]]
+with_tbl(tbl[[1:2, 1]] <- 0)
 ```
 
 NB: `vec_size(a)` must equal 1.
@@ -967,5 +974,5 @@ Unlike `x[i, ] <-`, `x[[i, ]] <-` is not valid.
 #| label: check
 #| dftbl: true
 #| include: false
-stopifnot(identical(df, new_df()))
+stopifnot(identical(tbl, new_tbl()))
 ```
