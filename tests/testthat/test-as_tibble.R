@@ -746,6 +746,40 @@ test_that("supports compat col names", {
   expect_equal(names(out), c("V1", "V2"))
 })
 
+test_that("compat col names keep valid results", {
+  scoped_lifecycle_silence()
+
+  x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("a", "a")))
+  expect_equal(names(as_tibble(x)), c("a", "V2"))
+
+  x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("V1", "V1")))
+  expect_equal(names(as_tibble(x)), c("V1", "V2"))
+
+  x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("", "b")))
+  expect_equal(names(as_tibble(x)), c("V1", "b"))
+
+  x <- matrix(1:6, nrow = 2, dimnames = list(NULL, c("", "V2", "V2")))
+  expect_equal(names(as_tibble(x)), c("V1", "V2", "V3"))
+})
+
+test_that("compat col names never create duplicates", {
+  scoped_lifecycle_warnings()
+
+  expect_snapshot({
+    x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("V2", "V2")))
+    names(as_tibble(x))
+
+    x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("V2", "")))
+    names(as_tibble(x))
+
+    x <- matrix(1:4, nrow = 2, dimnames = list(NULL, c("", "V1")))
+    names(as_tibble(x))
+
+    x <- matrix(1:6, nrow = 2, dimnames = list(NULL, c("a", "a", "V2")))
+    names(as_tibble(x))
+  })
+})
+
 test_that("creates col names with name repair", {
   skip_if_not_installed("vctrs", "0.3.8.9001")
 
