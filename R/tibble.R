@@ -32,6 +32,7 @@
 #'   To refer explicitly to objects in the calling environment, use [`!!`] or [.env],
 #'   e.g. `!!.data` or `.env$.data` for the special case of an object named `.data`.
 #' @param .rows The number of rows, useful to create a 0-column tibble or just as an additional check.
+#'   `tibble()` requires a numeric `.rows` to be a single nonnegative whole number smaller than 2^31.
 #' @param .name_repair Treatment of problematic column names:
 #'   * `"minimal"`: No name repair or checks, beyond basic existence,
 #'   * `"unique"`: Make sure names are unique and not empty,
@@ -239,6 +240,24 @@ tibble_quos <- function(
   mask <- new_data_mask_with_data(env)
 
   first_size <- .rows
+  # A non-numeric scalar is not rejected here.
+  # One that compares equal to one, such as `TRUE`,
+  # has always been overridden by the size of the first longer column,
+  # rejecting it would break code that works today.
+  if (is.numeric(first_size)) {
+    bad_rows <- length(first_size) != 1 ||
+      is.na(first_size) ||
+      first_size < 0 ||
+      first_size != trunc(first_size) ||
+      first_size >= 2147483648
+  } else if (!is.null(first_size) && is.atomic(first_size)) {
+    bad_rows <- length(first_size) != 1 || is.na(first_size)
+  } else {
+    bad_rows <- FALSE
+  }
+  if (bad_rows) {
+    abort_bad_rows_arg(first_size, call = call)
+  }
 
   for (j in seq_along(xs)) {
     res <- eval_tidy(xs[[j]], mask)
@@ -384,6 +403,26 @@ abort_tibble_row_size_one <- function(j, name, size, call = caller_env()) {
     problems(
       "All vectors must be size one, use `list()` to wrap.",
       paste0("Column ", desc, " is of size ", size, ".")
+    )
+  )
+}
+
+abort_bad_rows_arg <- function(rows, call = caller_env()) {
+  tibble_abort(
+    call = call,
+    problems(
+      "`.rows` must be `NULL` or a single nonnegative whole number smaller than 2^31.",
+      if (length(rows) == 1) {
+        paste0("`.rows` is ", as_label(rows), ".")
+      } else {
+        paste0(
+          "`.rows` is of class <",
+          class(rows)[[1]],
+          "> and length ",
+          length(rows),
+          "."
+        )
+      }
     )
   )
 }
