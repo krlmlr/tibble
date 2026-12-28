@@ -189,13 +189,13 @@ NULL
     }
   }
 
-  if (!is.null(j)) {
-    xo <- new_data_frame(xo, n = fast_nrow(x))
-  }
-
   if (!is.null(i)) {
     i <- vectbl_as_row_index(i, x, i_arg)
+    # Slicing a bare data frame validates `i` only once, not once per column
+    xo <- new_data_frame(unclass(xo), n = fast_nrow(x))
     xo <- tibble_row_slice(xo, i)
+  } else if (!is.null(j)) {
+    xo <- new_data_frame(xo, n = fast_nrow(x))
   }
 
   if (drop && length(xo) == 1L) {
