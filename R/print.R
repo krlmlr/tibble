@@ -109,8 +109,8 @@ format.tbl_df <- function(
 #' @export
 #' @keywords internal
 trunc_mat <- function(x, n = NULL, width = NULL, n_extra = NULL) {
-  deprecate_soft(
-    "3.1.0",
+  deprecate_stop(
+    "3.3.0",
     "tibble::trunc_mat()",
     details = "Printing has moved to the pillar package."
   )
