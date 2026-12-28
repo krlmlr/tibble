@@ -81,7 +81,7 @@ tibble(abbr = char(lipsum, shorten = "abbreviate"))
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-Other vector classes: 
-\code{\link{num}()}
+Other vector classes:
+\code{\link[=num]{num()}}
 }
 \concept{vector classes}

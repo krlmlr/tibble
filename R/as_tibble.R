@@ -1,49 +1,42 @@
 #' Coerce lists, matrices, and more to data frames
 #'
 #' @description
-#' `as_tibble()` turns an existing object, such as a data frame or
-#' matrix, into a so-called tibble, a data frame with class [`tbl_df`]. This is
-#' in contrast with [tibble()], which builds a tibble from individual columns.
-#' `as_tibble()` is to [`tibble()`] as [base::as.data.frame()] is to
-#' [base::data.frame()].
+#' `as_tibble()` turns an existing object, such as a data frame or matrix,
+#' into a so-called tibble, a data frame with class [`tbl_df`].
+#' This is in contrast with [tibble()], which builds a tibble from individual columns.
+#' `as_tibble()` is to [`tibble()`] as [base::as.data.frame()] is to [base::data.frame()].
 #'
 #' `as_tibble()` is an S3 generic, with methods for:
-#' * [`data.frame`][base::data.frame()]: Thin wrapper around the `list` method
-#'   that implements tibble's treatment of [rownames].
-#' * [`matrix`][base::matrix()], [`poly`][stats::poly()],
-#'   [`ts`][stats::ts()], [`table`][base::table()]
+#' * [`data.frame`][base::data.frame()]: Thin wrapper around the `list` method that implements tibble's treatment of [rownames].
+#' * [`matrix`][base::matrix()], [`poly`][stats::poly()], [`ts`][stats::ts()], [`table`][base::table()]
 #' * Default: Other inputs are first coerced with [base::as.data.frame()].
 #'
 #' @section Row names:
 #' The default behavior is to silently remove row names.
 #'
-#' New code should explicitly convert row names to a new column using the
-#' `rownames` argument.
+#' New code should explicitly convert row names to a new column using the `rownames` argument.
 #'
-#' For existing code that relies on the retention of row names, call
-#' `pkgconfig::set_config("tibble::rownames" = NA)` in your script or in your
-#' package's [.onLoad()]  function.
+#' For existing code that relies on the retention of row names,
+#' call `pkgconfig::set_config("tibble::rownames" = NA)` in your script or in your package's [.onLoad()]  function.
 #'
 #' @section Life cycle:
 #' Using `as_tibble()` for vectors is superseded as of version 3.0.0,
-#' prefer the more expressive `as_tibble_row()` and
-#' `as_tibble_col()` variants for new code.
+#' prefer the more expressive `as_tibble_row()` and `as_tibble_col()` variants for new code.
 #'
-#' @seealso [tibble()] constructs a tibble from individual columns. [enframe()]
-#'   converts a named vector to a tibble with a column of names and column of
-#'   values. Name repair is implemented using [vctrs::vec_as_names()].
+#' @seealso [tibble()] constructs a tibble from individual columns.
+#'   [enframe()] converts a named vector to a tibble with a column of names and column of values.
+#'   Name repair is implemented using [vctrs::vec_as_names()].
 #'
-#' @param x A data frame, list, matrix, or other object that could reasonably be
-#'   coerced to a tibble.
+#' @param x A data frame, list, matrix, or other object that could reasonably be coerced to a tibble.
 #' @param ... Unused, for extensibility.
 #' @inheritParams tibble
 #' @param rownames How to treat existing row names of a data frame or matrix:
-#'   * `NULL`: remove row names. This is the default.
+#'   * `NULL`: remove row names.
+#'     This is the default.
 #'   * `NA`: keep row names.
-#'   * A string: the name of a new column. Existing rownames are transferred
-#'     into this column and the `row.names` attribute is deleted.
-#'     No name repair is applied to the new column name, even if `x` already contains
-#'     a column of that name.
+#'   * A string: the name of a new column.
+#'     Existing rownames are transferred into this column and the `row.names` attribute is deleted.
+#'     No name repair is applied to the new column name, even if `x` already contains a column of that name.
 #'     Use `as_tibble(rownames_to_column(...))` to safeguard against this case.
 #'
 #'  Read more in [rownames].
@@ -57,21 +50,46 @@
 #' m <- matrix(rnorm(50), ncol = 5)
 #' colnames(m) <- c("a", "b", "c", "d", "e")
 #' df <- as_tibble(m)
-as_tibble <- function(x, ...,
-                      .rows = NULL,
-                      .name_repair = c("check_unique", "unique", "universal", "minimal"),
-                      rownames = pkgconfig::get_config("tibble::rownames", NULL)) {
+as_tibble <- function(
+  x,
+  ...,
+  .rows = NULL,
+  .name_repair = c(
+    "check_unique",
+    "unique",
+    "universal",
+    "minimal",
+    "unique_quiet",
+    "universal_quiet"
+  ),
+  rownames = pkgconfig::get_config("tibble::rownames", NULL)
+) {
   UseMethod("as_tibble")
 }
 
 #' @export
 #' @rdname as_tibble
-as_tibble.data.frame <- function(x, validate = NULL, ...,
-                                 .rows = NULL,
-                                 .name_repair = c("check_unique", "unique", "universal", "minimal"),
-                                 rownames = pkgconfig::get_config("tibble::rownames", NULL)) {
+as_tibble.data.frame <- function(
+  x,
+  validate = NULL,
+  ...,
+  .rows = NULL,
+  .name_repair = c(
+    "check_unique",
+    "unique",
+    "universal",
+    "minimal",
+    "unique_quiet",
+    "universal_quiet"
+  ),
+  rownames = pkgconfig::get_config("tibble::rownames", NULL)
+) {
   if (!is.null(validate)) {
-    deprecate_stop("2.0.0", "tibble::as_tibble(validate = )", "as_tibble(.name_repair =)")
+    deprecate_stop(
+      "2.0.0",
+      "tibble::as_tibble(validate = )",
+      "as_tibble(.name_repair =)"
+    )
   }
 
   if (!identical(class(x), "data.frame") && !inherits(x, "tbl_df")) {
@@ -96,22 +114,49 @@ as_tibble.data.frame <- function(x, validate = NULL, ...,
       old_rownames <- seq_len(abs(old_rownames[2L]))
     }
     old_rownames <- as.character(old_rownames)
-    add_column(result, !!rownames := old_rownames, .before = 1L, .name_repair = "minimal")
+    add_column(
+      result,
+      !!rownames := old_rownames,
+      .before = 1L,
+      .name_repair = "minimal"
+    )
   }
 }
 
 #' @export
 #' @rdname as_tibble
-as_tibble.list <- function(x, validate = NULL, ..., .rows = NULL,
-                           .name_repair = c("check_unique", "unique", "universal", "minimal")) {
+as_tibble.list <- function(
+  x,
+  validate = NULL,
+  ...,
+  .rows = NULL,
+  .name_repair = c(
+    "check_unique",
+    "unique",
+    "universal",
+    "minimal",
+    "unique_quiet",
+    "universal_quiet"
+  )
+) {
   if (!is.null(validate)) {
-    deprecate_stop("2.0.0", "tibble::as_tibble(validate = )", "as_tibble(.name_repair =)")
+    deprecate_stop(
+      "2.0.0",
+      "tibble::as_tibble(validate = )",
+      "as_tibble(.name_repair =)"
+    )
   }
 
   lst_to_tibble(x, .rows, .name_repair, col_lengths(x))
 }
 
-lst_to_tibble <- function(x, .rows, .name_repair, lengths = NULL, call = caller_env()) {
+lst_to_tibble <- function(
+  x,
+  .rows,
+  .name_repair,
+  lengths = NULL,
+  call = caller_env()
+) {
   x <- unclass(x)
   x <- set_repaired_names(x, repair_hint = TRUE, .name_repair, call = call)
   x <- check_valid_cols(x, call = call)
@@ -120,6 +165,11 @@ lst_to_tibble <- function(x, .rows, .name_repair, lengths = NULL, call = caller_
 }
 
 check_valid_cols <- function(x, pos = NULL, call = caller_env()) {
+  # Expressions aren't vectors, they are converted below
+  if (vctrs::list_all_vectors(x)) {
+    return(invisible(x))
+  }
+
   names_x <- names2(x)
 
   is_xd <- which(!map_lgl(x, is_valid_col))
@@ -150,10 +200,17 @@ recycle_columns <- function(x, .rows, lengths) {
 
   # Shortcut if all columns have the requested or implied length
   different_len <- which(lengths != nrow)
-  if (is_empty(different_len)) return(new_tibble(x, nrow = nrow, subclass = NULL))
+  if (is_empty(different_len)) {
+    return(new_tibble(x, nrow = nrow, subclass = NULL))
+  }
 
   if (any(lengths[different_len] != 1)) {
-    abort_incompatible_size(.rows, names(x), lengths, "Requested with `.rows` argument")
+    abort_incompatible_size(
+      .rows,
+      names(x),
+      lengths,
+      "Requested with `.rows` argument"
+    )
   }
 
   if (nrow != 1L) {
@@ -188,8 +245,13 @@ as_tibble.matrix <- function(x, ..., validate = NULL, .name_repair = NULL) {
   m <- matrixToDataFrame(x)
   names <- colnames(x)
   if (is.null(.name_repair)) {
-    if ((is.null(names) || any(bad_names <- duplicated(names) | names == "")) && has_length(x)) {
-      deprecate_warn("2.0.0", "as_tibble.matrix(x = 'must have unique column names if `.name_repair` is omitted')",
+    if (
+      (is.null(names) || any(bad_names <- duplicated(names) | names == "")) &&
+        has_length(x)
+    ) {
+      deprecate_warn(
+        "2.0.0",
+        "as_tibble.matrix(x = 'must have unique column names if `.name_repair` is omitted')",
         details = "Using compatibility `.name_repair`."
       )
       compat_names <- paste0("V", seq_along(m))
@@ -228,7 +290,13 @@ as_tibble.ts <- function(x, ..., .name_repair = "minimal") {
 #' @export
 #' @param n Name for count column, default: `"n"`.
 #' @rdname as_tibble
-as_tibble.table <- function(x, `_n` = "n", ..., n = `_n`, .name_repair = "check_unique") {
+as_tibble.table <- function(
+  x,
+  `_n` = "n",
+  ...,
+  n = `_n`,
+  .name_repair = "check_unique"
+) {
   if (!missing(`_n`)) {
     warn("Please pass `n` as a named argument to `as_tibble.table()`.")
   }
@@ -237,7 +305,8 @@ as_tibble.table <- function(x, `_n` = "n", ..., n = `_n`, .name_repair = "check_
 
   names(df) <- repaired_names(
     c(names2(dimnames(x)), n),
-    repair_hint = TRUE, .name_repair = .name_repair
+    repair_hint = TRUE,
+    .name_repair = .name_repair
   )
 
   # Names already repaired:
@@ -260,7 +329,8 @@ as_tibble.default <- function(x, ...) {
   value <- x
   if (is_atomic(value)) {
     signal_superseded(
-      "3.0.0", "as_tibble(x = 'can\\'t be an atomic vector')",
+      "3.0.0",
+      "as_tibble(x = 'can\\'t be an atomic vector')",
       "as_tibble_col()"
     )
   }
@@ -278,8 +348,17 @@ as_tibble.default <- function(x, ...) {
 #' as_tibble_row(c(a = 1, b = 2))
 #' as_tibble_row(list(c = "three", d = list(4:5)))
 #' as_tibble_row(1:3, .name_repair = "unique")
-as_tibble_row <- function(x,
-                          .name_repair = c("check_unique", "unique", "universal", "minimal")) {
+as_tibble_row <- function(
+  x,
+  .name_repair = c(
+    "check_unique",
+    "unique",
+    "universal",
+    "minimal",
+    "unique_quiet",
+    "universal_quiet"
+  )
+) {
   if (!vec_is(x)) {
     abort_as_tibble_row_vector(x)
   }
@@ -342,7 +421,12 @@ matrixToDataFrame <- function(x) {
 
 # Errors ------------------------------------------------------------------
 
-abort_column_scalar_type <- function(names, positions, classes, call = caller_env()) {
+abort_column_scalar_type <- function(
+  names,
+  positions,
+  classes,
+  call = caller_env()
+) {
   tibble_abort(
     call = call,
     problems(
@@ -354,17 +438,25 @@ abort_column_scalar_type <- function(names, positions, classes, call = caller_en
 }
 
 abort_as_tibble_row_vector <- function(x, call = caller_env()) {
-  tibble_abort(call = call, paste0(
-    "`x` must be a vector in `as_tibble_row()`, not ", class(x)[[1]], "."
-  ))
+  tibble_abort(
+    call = call,
+    paste0(
+      "`x` must be a vector in `as_tibble_row()`, not ",
+      class(x)[[1]],
+      "."
+    )
+  )
 }
 
 abort_as_tibble_row_size_one <- function(j, name, size, call = caller_env()) {
   desc <- tick(name)
   desc[name == ""] <- paste0("at position ", j[name == ""])
 
-  tibble_abort(call = call, problems(
-    "All elements must be size one, use `list()` to wrap.",
-    paste0("Element ", desc, " is of size ", size, ".")
-  ))
+  tibble_abort(
+    call = call,
+    problems(
+      "All elements must be size one, use `list()` to wrap.",
+      paste0("Element ", desc, " is of size ", size, ".")
+    )
+  )
 }

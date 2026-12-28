@@ -1,9 +1,15 @@
-test_that("tibble returns correct number of rows with all combinatinos", {
+test_that("tibble returns correct number of rows with all combinations", {
   expect_equal(nrow(tibble(value = 1:10)), 10L)
   expect_equal(nrow(tibble(value = 1:10, name = "recycle_me")), 10L)
   expect_equal(nrow(tibble(name = "recycle_me", value = 1:10)), 10L)
-  expect_equal(nrow(tibble(name = "recycle_me", value = 1:10, value2 = 11:20)), 10L)
-  expect_equal(nrow(tibble(value = 1:10, name = "recycle_me", value2 = 11:20)), 10L)
+  expect_equal(
+    nrow(tibble(name = "recycle_me", value = 1:10, value2 = 11:20)),
+    10L
+  )
+  expect_equal(
+    nrow(tibble(value = 1:10, name = "recycle_me", value2 = 11:20)),
+    10L
+  )
 })
 
 test_that("NULL is ignored (#580)", {
@@ -166,6 +172,18 @@ test_that("auto-splicing anonymous tibbles (#581)", {
   expect_identical(
     tibble(df, c = b),
     add_column(df, c = 2)
+  )
+})
+
+test_that("only unnamed data frames are spliced", {
+  df <- tibble(a = 1, b = 2)
+  expect_identical(
+    tibble(x = df, y = 3),
+    new_tibble(list(x = df, y = 3), nrow = 1)
+  )
+  expect_identical(
+    tibble(x = df, df),
+    new_tibble(list(x = df, a = 1, b = 2), nrow = 1)
   )
 })
 

@@ -12,7 +12,14 @@ tbl_subset_matrix <- function(x, j, j_arg, call = caller_env()) {
   unname(vec_c(!!!values, .name_spec = ~.x))
 }
 
-tbl_subassign_matrix <- function(x, j, value, j_arg, value_arg, call = caller_env()) {
+tbl_subassign_matrix <- function(
+  x,
+  j,
+  value,
+  j_arg,
+  value_arg,
+  call = caller_env()
+) {
   # FIXME: use size argument in vctrs >= 0.3.0
 
   if (!vec_is(value)) {
@@ -26,16 +33,30 @@ tbl_subassign_matrix <- function(x, j, value, j_arg, value_arg, call = caller_en
   cells <- matrix_to_cells(j, x, j_arg, call)
   col_idx <- cells_to_col_idx(cells)
 
+  if (is_empty(col_idx)) {
+    return(x)
+  }
+
+  # Update a bare list to avoid the cost of `[[<-` for each column
+  xo <- unclass(x)
+
   withCallingHandlers(
     for (j in col_idx) {
-      x[[j]] <- vectbl_assign(x[[j]], cells[[j]], value)
+      xo[[j]] <- vectbl_assign(xo[[j]], cells[[j]], value)
     },
     vctrs_error_incompatible_type = function(cnd) {
-      abort_assign_incompatible_type(x, rep(list(value), j), j, value_arg, cnd, call = call)
+      abort_assign_incompatible_type(
+        x,
+        rep(list(value), j),
+        j,
+        value_arg,
+        cnd,
+        call = call
+      )
     }
   )
 
-  x
+  vectbl_restore(xo, x)
 }
 
 matrix_to_cells <- function(j, x, j_arg, call = caller_env()) {
@@ -46,8 +67,7 @@ matrix_to_cells <- function(j, x, j_arg, call = caller_env()) {
     abort_subset_matrix_must_have_same_dimensions(j_arg, call)
   }
 
-  # Need unlist(list(...)) because apply() isn't type stable if the return
-  # has the same length everywhere
+  # Need unlist(list(...)) because apply() isn't type stable if the return has the same length everywhere
   # FIXME: Faster with a C implementation?
   cells <- unlist(apply(j, 2, function(x) list(which(x))), recursive = FALSE)
   cells
@@ -63,31 +83,60 @@ cells_to_col_idx <- function(cells) {
 # Errors ------------------------------------------------------------------
 
 abort_subset_matrix_must_be_logical <- function(j_arg, call = caller_env()) {
-  tibble_abort(call = call, paste0(
-    "Subscript ", tick(as_label(j_arg)),
-    " is a matrix, it must be of type logical."
-  ))
+  tibble_abort(
+    call = call,
+    paste0(
+      "Subscript ",
+      tick(as_label(j_arg)),
+      " is a matrix, it must be of type logical."
+    )
+  )
 }
 
-abort_subset_matrix_must_have_same_dimensions <- function(j_arg, call = caller_env()) {
-  tibble_abort(call = call, paste0(
-    "Subscript ", tick(as_label(j_arg)),
-    " is a matrix, it must have the same dimensions as the input."
-  ))
+abort_subset_matrix_must_have_same_dimensions <- function(
+  j_arg,
+  call = caller_env()
+) {
+  tibble_abort(
+    call = call,
+    paste0(
+      "Subscript ",
+      tick(as_label(j_arg)),
+      " is a matrix, it must have the same dimensions as the input."
+    )
+  )
 }
 
-abort_subset_matrix_scalar_type <- function(j_arg, value_arg, call = caller_env()) {
-  tibble_abort(call = call, paste0(
-    "Subscript ", tick(as_label(j_arg)),
-    " is a matrix, the data ", tick(as_label(value_arg)),
-    " must be a vector of size 1."
-  ))
+abort_subset_matrix_scalar_type <- function(
+  j_arg,
+  value_arg,
+  call = caller_env()
+) {
+  tibble_abort(
+    call = call,
+    paste0(
+      "Subscript ",
+      tick(as_label(j_arg)),
+      " is a matrix, the data ",
+      tick(as_label(value_arg)),
+      " must be a vector of size 1."
+    )
+  )
 }
 
-abort_subset_matrix_must_be_scalar <- function(j_arg, value_arg, call = caller_env()) {
-  tibble_abort(call = call, paste0(
-    "Subscript ", tick(as_label(j_arg)),
-    " is a matrix, the data ", tick(as_label(value_arg)),
-    " must have size 1."
-  ))
+abort_subset_matrix_must_be_scalar <- function(
+  j_arg,
+  value_arg,
+  call = caller_env()
+) {
+  tibble_abort(
+    call = call,
+    paste0(
+      "Subscript ",
+      tick(as_label(j_arg)),
+      " is a matrix, the data ",
+      tick(as_label(value_arg)),
+      " must have size 1."
+    )
+  )
 }
