@@ -1,5 +1,369 @@
 <!-- NEWS.md is maintained by https://fledge.cynkra.com, contributors should not edit this file -->
 
+# tibble 3.3.1.9036
+
+## Performance
+
+- Speed up `x[is.na(x)] <- value` for tibbles (@billdenney, #1714).
+
+- Speed up `x[i, ]` for tibbles with many columns (@billdenney, #1715).
+
+- Speed up `tibble()` and `as_tibble()` (@billdenney, #1713).
+
+
+# tibble 3.3.1.9035
+
+## Features
+
+### ci
+
+- Delete a PR's head branch once the PR is closed (https://github.com/cynkra/cynkratemplate/issues/169).
+
+  From https://github.com/cynkra/cynkratemplate/commit/70dc358d85e0353c36d4b9c1eb74d76a9bb1622f.
+
+  Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq
+  Staged-in: https://github.com/krlmlr/tibble/commit/6b4dc549478e624082f5192cebef3565ef497319
+
+### ci
+
+- Build the source tarball once per check run, check that file, and upload it (https://github.com/cynkra/cynkratemplate/issues/162).
+
+  From https://github.com/cynkra/cynkratemplate/commit/68604c08be50ce55d9323a04535c58e20ce48e2f.
+
+  Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq
+  Staged-in: https://github.com/krlmlr/tibble/commit/31fe63fda6cdabaf01b00f28eda8dcd4c7a52cb4
+
+### ci
+
+- Render the README by default, with `false` to opt out (https://github.com/cynkra/cynkratemplate/issues/153).
+
+  From https://github.com/cynkra/cynkratemplate/commit/c2f5a4897aefe3c549aa0339dd8f2e6eb264c164.
+
+  Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq
+  Staged-in: https://github.com/krlmlr/tibble/commit/f423d579b937cc0c421af14cf6a2509a21ba6f62
+
+## Chore
+
+- Declare every vignette builder in DESCRIPTION.
+
+  - chore: Tidy DESCRIPTION with usethis::use_tidy_description()
+
+  Moves Config/roxygen2/version into sorted order.
+
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd66LQMzkECnwuMqg3X
+
+  - chore: Declare every vignette builder in DESCRIPTION
+
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd66LQMzkECnwuMqg3X
+
+- Tidy DESCRIPTION with usethis::use_tidy_description().
+
+  Moves Config/roxygen2/version into sorted order.
+
+  Claude-Session: https://claude.ai/code/session_01Hr1rd66LQMzkECnwuMqg3X
+
+  Staged-in: https://github.com/krlmlr/tibble/pull/38
+
+## Continuous integration
+
+- Accept snapshots even when the package masks base functions (https://github.com/cynkra/cynkratemplate/issues/174).
+
+  From https://github.com/cynkra/cynkratemplate/commit/20697980d741596fe7d02d1baf9563dc96f85130.
+
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq
+  Staged-in: https://github.com/krlmlr/tibble/commit/3f93a9595ff2dc4dc7a7e94d31f6a0c1e17adf7b
+
+- Remove reverse dependencies recursively before checking (https://github.com/cynkra/cynkratemplate/issues/173).
+
+  From https://github.com/cynkra/cynkratemplate/commit/a97b3a52619ab1f64149ec33eb4b11ec282526e5.
+
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq
+  Staged-in: https://github.com/krlmlr/tibble/commit/5502bb7bce101d8dd4608bdb19af9a872afd0374
+
+- Move the common actions to their latest major versions (https://github.com/cynkra/cynkratemplate/issues/171).
+
+  From https://github.com/cynkra/cynkratemplate/commit/57432b7ee34e2950bae656e165b26b96236a200d.
+
+  Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq
+  Staged-in: https://github.com/krlmlr/tibble/commit/27cb82cf07d325ff48076e65d59c18ddf2b4a838
+
+- Call the shared tarball actions at `@main` (https://github.com/cynkra/cynkratemplate/issues/167).
+
+  From https://github.com/cynkra/cynkratemplate/commit/c476eb732f3b9d2dc386cacff76aecd055c6ecef.
+
+  Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq
+  Staged-in: https://github.com/krlmlr/tibble/commit/4d82199ec73844f906ccef0cefb2cf5f179459ad
+
+- Skip checks for documentation-only pull requests (https://github.com/cynkra/cynkratemplate/issues/101).
+
+  From https://github.com/cynkra/cynkratemplate/commit/f9a6eea8eda08c44621cd2df1ebd90f5a69cd1c8.
+
+  Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq
+  Staged-in: https://github.com/krlmlr/tibble/commit/01395b6e85c8994bff97ecb56c7dbd24e97face7
+
+- Check pull requests against release branches (https://github.com/cynkra/cynkratemplate/issues/163).
+
+  From https://github.com/cynkra/cynkratemplate/commit/f158c527768fd1218518def0d550c926d924eff4.
+
+  Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq
+  Staged-in: https://github.com/krlmlr/tibble/commit/95076ccd3418317abe3a26eb6a00cc546dcf2ad9
+
+## Uncategorized
+
+- Test: Snapshot updates for rcc-full ({"os":"ubuntu-26.04","r":"devel","http-user-agent":"release"}).
+
+- \[create-pull-request\] automated change.
+
+- Test: Skip `str()` snapshots on R \< 4.7.0.
+
+- Test: Run version-independent `str()` snapshots on all R versions.
+
+- \[create-pull-request\] automated change.
+
+
+# tibble 3.3.1.9034
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/46986997549
+
+
+# tibble 3.3.1.9033
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/45791790253
+
+
+# tibble 3.3.1.9032
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/38014199307
+
+
+# tibble 3.3.1.9031
+
+## Continuous integration
+
+- Run coverage checks after pkgdown push.
+
+## Documentation
+
+- Autolink the inline code in the README's prose (@krlmlr, #1702).
+
+## Uncategorized
+
+- Feat(ci): Render `README.md` and `index.md` in CI (cynkra/cynkratemplate#118).
+
+
+# tibble 3.3.1.9030
+
+- Refactor(ci): Serve the revdep scripts with the actions instead of copying them (cynkra/cynkratemplate#149).
+
+- Feat(ci): Report coverage on pull requests from this repository (cynkra/cynkratemplate#146).
+
+- Ci: Bound every job with `timeout-minutes` (cynkra/cynkratemplate#144).
+
+- Fix(revdep2): Let a slice with no packages check nothing instead of failing (cynkra/cynkratemplate#150).
+
+- Feat: Build a binary package in every check job and share it as an artifact (cynkra/cynkratemplate#141).
+
+- Fix(ci): Collect the fleet's workflow fixes after the move to central actions (cynkra/cynkratemplate#139).
+
+
+# tibble 3.3.1.9029
+
+## Chore
+
+- Update `@rstudio.com` author emails to `@posit.co` (@krlmlr, #1699).
+
+## Documentation
+
+- Adopt the shared README rendering configuration (@krlmlr, #1700).
+
+
+# tibble 3.3.1.9028
+
+## Chore
+
+- Remove Copilot setup steps.
+
+## Uncategorized
+
+- Refactor(ci): Serve the actions from this repository instead of copying them (cynkra/cynkratemplate#121).
+
+- Refactor(ci): Move every script out of the workflows and into a named action (cynkra/cynkratemplate#120).
+
+- Refactor(ci): Make an action of what the workflows say more than once.
+
+- Refactor(ci): Move every script that could change out of the workflows.
+
+- Refactor(ci): Extract the last three scripts, which only a named action can hold.
+
+- Fix(ci): Keep the raw name expression out of the running job's step list (cynkra/cynkratemplate#119).
+
+- Fix(fledge): Push the bump to the default branch wherever that is allowed (cynkra/cynkratemplate#117).
+
+- Fix(ci): Exempt deprecation warnings from the roxygenize warning gate (cynkra/cynkratemplate#114).
+
+
+# tibble 3.3.1.9027
+
+## Features
+
+### ci
+
+- Align the `revdep2`, `revdep4` and `revdepx` subsystems with `rigraph`.
+
+## Continuous integration
+
+- Survive an archived CRAN package, cache revdep compiles (@krlmlr, #1698).
+
+## Uncategorized
+
+- Ci: Fail the roxygenize step on roxygen2 warnings (#111).
+
+
+# tibble 3.3.1.9026
+
+## Bug fixes
+
+### ci
+
+- Backport kit fixes from `rigraph`, `duckdb-r` and `dm`.
+
+
+# tibble 3.3.1.9025
+
+## Continuous integration
+
+- Wrap the commit status update into an action.
+
+- Route ccache through one-word compiler wrappers on Unix.
+
+- Name every step and restore the log entry `setup-pandoc` swallows.
+
+
+# tibble 3.3.1.9024
+
+## Continuous integration
+
+- Add sharded `revdep2` workflow.
+
+## Uncategorized
+
+- Ci: Harden `workflow_run` workflows against untrusted pull requests (#106).
+
+- Ci: Pin third-party actions to commits and let Renovate keep them pinned (#105).
+
+
+# tibble 3.3.1.9023
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/30974941843
+
+## Continuous integration
+
+- Remove unused pr-commands workflow.
+
+## Uncategorized
+
+- Ci: Give every workflow and job an explicit `permissions` block (#103).
+
+- Ci: Pass workflow context through the environment, not into script text (#102).
+
+- Ci: Add a Windows arm64 (`windows-11-arm`) check on R-release (#99).
+
+
+# tibble 3.3.1.9022
+
+- Ci: Run all smoke-test checks even when one fails (#97).
+
+- Ci: Apply matrix `env` vars in the workflow, not in custom actions (#95).
+
+- Ci: Link the responsible workflow run in snapshot update PRs (#96).
+
+
+# tibble 3.3.1.9021
+
+## Continuous integration
+
+- Lock down `format-suggest` egress (audit → block).
+
+
+# tibble 3.3.1.9020
+
+## Bug fixes
+
+- Replace deprecated `.Names` in `structure()` test call.
+
+  R-devel deprecated the special `structure()` argument `.Names`, so the
+  `new_tibble()` test in `test-new.R` triggered both a runtime
+  `.Deprecated()` warning and a "checking R code for possible problems"
+  NOTE ("Found calls to structure() using deprecated special names"),
+  failing R CMD check on R-devel. Use `names` instead, which is
+  behavior-identical across all R versions.
+
+  Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_016BRYo2D5L4wpgaTFTHH2B7
+
+### ci
+
+- Emit empty package matrix when there are no (rev)deps.
+
+## Uncategorized
+
+- Ci: Harden `format-suggest` against `pull_request_target` pwn requests (#93).
+
+
+# tibble 3.3.1.9019
+
+## Continuous integration
+
+- Run on Ubuntu 26.04.
+
+- Align workflows with template.
+
+
+# tibble 3.3.1.9018
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/28496628711
+
+
+# tibble 3.3.1.9017
+
+## Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: https://github.com/tidyverse/tibble/actions/runs/27861831868
+
+
 # tibble 3.3.1.9016
 
 ## Continuous integration

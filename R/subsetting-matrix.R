@@ -33,9 +33,16 @@ tbl_subassign_matrix <- function(
   cells <- matrix_to_cells(j, x, j_arg, call)
   col_idx <- cells_to_col_idx(cells)
 
+  if (is_empty(col_idx)) {
+    return(x)
+  }
+
+  # Update a bare list to avoid the cost of `[[<-` for each column
+  xo <- unclass(x)
+
   withCallingHandlers(
     for (j in col_idx) {
-      x[[j]] <- vectbl_assign(x[[j]], cells[[j]], value)
+      xo[[j]] <- vectbl_assign(xo[[j]], cells[[j]], value)
     },
     vctrs_error_incompatible_type = function(cnd) {
       abort_assign_incompatible_type(
@@ -49,7 +56,7 @@ tbl_subassign_matrix <- function(
     }
   )
 
-  x
+  vectbl_restore(xo, x)
 }
 
 matrix_to_cells <- function(j, x, j_arg, call = caller_env()) {
@@ -60,8 +67,7 @@ matrix_to_cells <- function(j, x, j_arg, call = caller_env()) {
     abort_subset_matrix_must_have_same_dimensions(j_arg, call)
   }
 
-  # Need unlist(list(...)) because apply() isn't type stable if the return
-  # has the same length everywhere
+  # Need unlist(list(...)) because apply() isn't type stable if the return has the same length everywhere
   # FIXME: Faster with a C implementation?
   cells <- unlist(apply(j, 2, function(x) list(which(x))), recursive = FALSE)
   cells
