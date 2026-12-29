@@ -1,0 +1,198 @@
+# Continuous benchmarks, see bench/continuous/README.md.
+# Compares the head of a pull request with its base branch, and with main if that is another branch.
+# The numbers are for information: a change in speed does not fail the workflow.
+on:
+  pull_request:
+    # No `branches` filter, so that a pull request that is stacked on the branch of another one runs too.
+    # `edited` is for a new base branch, see the `if` of the jobs.
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - R/**
+      - src/**
+      - DESCRIPTION
+      - NAMESPACE
+      - bench/continuous/**
+      - .github/workflows/bench.yaml
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Branch, tag, or commit to compare with, at its merge base with the branch of the run; empty for main"
+        required: false
+        default: ""
+      only:
+        description: "Regular expression for the names of the cases to run; empty for all"
+        required: false
+        default: ""
+      rounds:
+        description: "Number of rounds"
+        required: false
+        default: "8"
+
+name: bench
+
+permissions:
+  contents: read
+
+# One run per pull request.
+# A run for a new title or description skips its jobs,
+# and needs a group of its own because it would cancel a running benchmark otherwise.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}${{
+    github.event.action == 'edited' && github.event.changes.base.ref.from == null
+    && format('-ignored-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from != null
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30 # the benchmark takes about 5 minutes for three refs
+
+    name: "bench: ${{ matrix.platform }}"
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu
+            os: ubuntu-26.04
+          - platform: macos
+            os: macos-latest
+          - platform: windows
+            os: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The head of the pull request instead of its merge commit, which contains newer commits of the base branch
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # All branches with their history, for the merge bases
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+
+      - name: Install the dependencies
+        run: |
+          imports <- strsplit(read.dcf("DESCRIPTION", "Imports"), ",")[[1]]
+          imports <- trimws(sub("[(].*", "", imports))
+          install.packages(setdiff(imports, rownames(installed.packages(priority = "base"))))
+        shell: Rscript {0}
+
+      - name: Install the refs
+        env:
+          BASE: ${{ github.base_ref || inputs.base }}
+        run: Rscript bench/continuous/install.R "$RUNNER_TEMP/libs" HEAD "$BASE"
+        shell: bash
+
+      - name: Run the benchmarks
+        env:
+          BENCH_ONLY: ${{ inputs.only }}
+          ROUNDS: ${{ inputs.rounds || '8' }}
+        run: Rscript bench/continuous/run.R bench-out "$RUNNER_TEMP/libs" "$ROUNDS"
+        shell: bash
+
+      - name: Report
+        if: ${{ !cancelled() }}
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          {
+            echo "## Benchmarks on $PLATFORM"
+            echo
+            cat bench-out/summary.md || echo "No report, see the job log."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: bench-${{ matrix.platform }}
+          path: bench-out
+          if-no-files-found: ignore
+
+  compare:
+    needs: bench
+    # Also after a failure on one platform, but not if the benchmarks were skipped
+    if: ${{ !cancelled() && needs.bench.result != 'skipped' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    name: "Compare the platforms"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bench-*
+          path: out
+
+      - name: Report
+        run: |
+          mkdir -p compare-out
+          args=()
+          for platform in ubuntu macos windows; do
+            file="out/bench-$platform/summary.csv"
+            if [ -f "$file" ]; then args+=("$platform=$file"); fi
+          done
+          if [ "${#args[@]}" -eq 0 ]; then
+            echo "No platform has results." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          Rscript bench/continuous/compare.R compare-out/compare.md "${args[@]}"
+          tee -a "$GITHUB_STEP_SUMMARY" < compare-out/compare.md
+        shell: bash
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compare
+          path: compare-out
+
+  coverage:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from != null
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    name: "Coverage of the benchmarks"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+
+      - name: Install the dependencies
+        run: |
+          imports <- strsplit(read.dcf("DESCRIPTION", "Imports"), ",")[[1]]
+          imports <- trimws(sub("[(].*", "", imports))
+          install.packages(c("covr", setdiff(imports, rownames(installed.packages(priority = "base")))))
+        shell: Rscript {0}
+
+      - name: Report
+        run: |
+          mkdir -p coverage-out
+          Rscript bench/continuous/coverage.R coverage-out/coverage.md
+          tee -a "$GITHUB_STEP_SUMMARY" < coverage-out/coverage.md
+        shell: bash
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage-out
