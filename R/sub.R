@@ -87,6 +87,14 @@ NULL
 #' @param exact Ignored, with a warning.
 #' @export
 `[[.tbl_df` <- function(x, i, j, ..., exact = TRUE) {
+  # Shortcut for `x[["name"]]` and `x[[1]]`,
+  # `nargs()` also counts empty arguments
+  if (nargs() == 2L && !missing(i)) {
+    if (is_simple_string(i) || is_simple_location(i, length(x))) {
+      return(.subset2(x, i))
+    }
+  }
+
   if (!exact) {
     warn("`exact` ignored.")
   }
@@ -252,6 +260,26 @@ tbl_subset2 <- function(x, j, j_arg, call = caller_env()) {
   .subset2(x, j)
 }
 
+# These helpers identify scalar subscripts that need no further checks,
+# all others are left to vctrs, which also raises the errors.
+is_simple_string <- function(x) {
+  is.character(x) &&
+    length(x) == 1L &&
+    !is.object(x) &&
+    !is.matrix(x) &&
+    !is.na(x)
+}
+
+is_simple_location <- function(x, n) {
+  is.numeric(x) &&
+    length(x) == 1L &&
+    is.null(attributes(x)) &&
+    !is.na(x) &&
+    x >= 1 &&
+    x <= n &&
+    (is.integer(x) || x == trunc(x))
+}
+
 vectbl_as_col_subscript2 <- function(
   j,
   j_arg,
@@ -287,6 +315,10 @@ vectbl_as_row_location2 <- function(
   assign = FALSE,
   call = caller_env()
 ) {
+  if (is_simple_location(i, n)) {
+    return(as.integer(i))
+  }
+
   subclass_row_index_errors(
     vec_as_location2(i, n, call = call),
     i_arg = i_arg,
@@ -311,6 +343,11 @@ vectbl_as_col_location <- function(
   assign = FALSE,
   call = caller_env()
 ) {
+  loc <- simple_locations(j, n, names)
+  if (!is.null(loc)) {
+    return(loc)
+  }
+
   subclass_col_index_errors(
     vec_as_location(j, n, names, missing = "error", call = call),
     j_arg = j_arg,
@@ -329,6 +366,11 @@ vectbl_as_row_index <- function(
 
   nr <- fast_nrow(x)
 
+  loc <- simple_locations(i, nr)
+  if (!is.null(loc)) {
+    return(loc)
+  }
+
   if (is.character(i)) {
     is_na_orig <- is.na(i)
 
@@ -346,6 +388,34 @@ vectbl_as_row_index <- function(
     vectbl_as_row_location(i, nr, i_arg, assign, call)
   } else {
     vectbl_as_row_location(i, nr, i_arg, assign, call)
+  }
+}
+
+# Shortcut for subscripts that need no further checks.
+# `NULL` means that vctrs must decide, it also raises all errors.
+# vctrs is faster at computing the complement for many rows.
+simple_locations <- function(i, n, names = NULL) {
+  if (is.object(i) || length(i) == 0L || !is.null(dim(i))) {
+    return(NULL)
+  }
+
+  if (is.numeric(i)) {
+    if (anyNA(i) || (is.double(i) && any(i != trunc(i)))) {
+      NULL
+    } else if (min(i) >= 1 && max(i) <= n) {
+      as.integer(i)
+    } else if (n <= 1000 && max(i) <= -1 && min(i) >= -n) {
+      seq_len(n)[i]
+    }
+  } else if (is.logical(i)) {
+    if (n <= 1000 && length(i) == n && !anyNA(i)) {
+      as.integer(which(i))
+    }
+  } else if (is.character(i) && !is.null(names)) {
+    loc <- match(i, names)
+    if (!anyNA(loc) && !anyNA(i) && all(nzchar(i))) {
+      loc
+    }
   }
 }
 
