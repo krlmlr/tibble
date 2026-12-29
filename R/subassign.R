@@ -1,7 +1,9 @@
 #' @rdname subsetting
 #' @export
 `$<-.tbl_df` <- function(x, name, value) {
-  if (is_simple_column(value, fast_nrow(x))) {
+  # Evaluate `x` before `value`
+  nrow <- fast_nrow(x)
+  if (is_simple_column(value, nrow)) {
     return(tbl_set_col(x, as_string(name), value))
   }
 
@@ -46,10 +48,12 @@
     j <- vectbl_as_col_subscript2(j, j_arg, assign = TRUE)
   }
 
-  if (
-    is.null(i) && is_simple_name(j) && is_simple_column(value, fast_nrow(x))
-  ) {
-    return(tbl_set_col(x, j, value))
+  if (is.null(i) && is_bare_vector(j) && is_string(j)) {
+    # Evaluate `x` before `value`
+    nrow <- fast_nrow(x)
+    if (is_simple_column(value, nrow)) {
+      return(tbl_set_col(x, j, value))
+    }
   }
 
   # Side effect: check scalar

@@ -26,6 +26,107 @@ test_that("as.data.frame() keeps zero-column data frames and matrices (#970)", {
   expect_identical(as.data.frame(mat)$y, mat$y)
 })
 
+test_that("as.data.frame() strips names of vectors with attributes", {
+  tbl <- tibble(
+    fct = factor(c(a = "x", b = "y")),
+    date = as.Date(c(a = "2020-01-01", b = "2020-01-02")),
+    lst = I(list(a = 1, b = 2)),
+    lst_of = vctrs::list_of(a = 1, b = 2)
+  )
+
+  expect_identical(
+    unclass(as.data.frame(tbl)),
+    structure(
+      list(
+        fct = factor(c("x", "y")),
+        date = as.Date(c("2020-01-01", "2020-01-02")),
+        lst = I(list(1, 2)),
+        lst_of = vctrs::list_of(1, 2)
+      ),
+      row.names = 1:2
+    )
+  )
+})
+
+test_that("as.data.frame() strips row names of data frames and matrices", {
+  tbl <- tibble(
+    df = data.frame(x = 1:2, row.names = c("a", "b")),
+    mat = matrix(1:4, 2, dimnames = list(c("a", "b"), c("x", "y")))
+  )
+  df <- as.data.frame(tbl)
+
+  expect_identical(df$df, data.frame(x = 1:2))
+  expect_identical(df$mat, matrix(1:4, 2, dimnames = list(NULL, c("x", "y"))))
+})
+
+test_that("as.data.frame() drops subclasses and row names, keeps attributes", {
+  tbl <- new_tibble(list(a = c(x = 1L, y = 2L)), foo = "bar", class = "sub")
+  attr(tbl, "row.names") <- c("u", "v")
+  tbl_copy <- unserialize(serialize(tbl, NULL))
+
+  df <- as.data.frame(tbl)
+  expect_identical(df, structure(data.frame(a = 1:2), foo = "bar"))
+  expect_identical(.row_names_info(df), -2L)
+
+  # The input is not modified
+  expect_identical(tbl, tbl_copy)
+})
+
+test_that("as.data.frame() has compact row names for zero rows", {
+  row_names_info <- function(x) .row_names_info(as.data.frame(x), 0L)
+
+  expect_identical(row_names_info(tibble(a = integer())), c(NA, 0L))
+  expect_identical(row_names_info(tibble()), c(NA, 0L))
+  expect_identical(row_names_info(tibble(.rows = 3)), c(NA, -3L))
+})
+
+test_that("as.data.frame() repairs invalid tibbles", {
+  tbl <- new_tibble(list(a = 1, b = c(x = 2), c = NULL, d = 1:3), nrow = 3)
+  expect_identical(
+    as.data.frame(tbl),
+    data.frame(a = c(1, 1, 1), b = c(2, 2, 2), d = 1:3)
+  )
+
+  expect_identical(
+    as.data.frame(new_tibble(list(a = NULL, b = integer()), nrow = 0)),
+    data.frame(b = integer())
+  )
+
+  expect_error(
+    as.data.frame(new_tibble(list(a = 1:2), nrow = 3)),
+    class = "tibble_error_assign_incompatible_size"
+  )
+  expect_error(
+    as.data.frame(new_tibble(list(a = quote(x)), nrow = 1)),
+    class = "tibble_error_assign_vector"
+  )
+})
+
+test_that("names<-() strips attributes from the names", {
+  tbl <- new_tibble(list(a = 1, b = 2), foo = "bar", class = "sub")
+  tbl_copy <- unserialize(serialize(tbl, NULL))
+  expected <- new_tibble(list(c = 1, d = 2), foo = "bar", class = "sub")
+
+  renamed <- tbl
+  names(renamed) <- structure(c(x = "c", y = "d"), foo = "bar", class = "baz")
+  expect_identical(renamed, expected)
+  expect_null(attributes(attr(renamed, "names")))
+
+  # The input is not modified
+  expect_identical(tbl, tbl_copy)
+})
+
+test_that("names<-() is deprecated for factors", {
+  scoped_lifecycle_warnings()
+
+  tbl <- tibble(a = 1, b = 2)
+  expect_warning(
+    names(tbl) <- factor(c("d", "c")),
+    class = "lifecycle_warning_deprecated"
+  )
+  expect_identical(tbl, tibble(d = 1, c = 2))
+})
+
 test_that("names<-()", {
   new_tbl <- function(...) {
     data <- list(1, "b")
