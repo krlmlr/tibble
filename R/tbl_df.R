@@ -65,15 +65,31 @@ NULL
 
 #' @export
 as.data.frame.tbl_df <- function(x, row.names = NULL, optional = FALSE, ...) {
-  class(x) <- tibble_class
-  unname <- which(!map_lgl(x, is_bare_list))
-  x[unname] <- map(.subset(x, unname), vectbl_set_names, NULL)
-  class(x) <- "data.frame"
-  x
+  nrow <- fast_nrow(x)
+
+  # Update a bare list to avoid the cost of `[<-.tbl_df`
+  xo <- unclass(x)
+
+  for (j in seq_along(xo)) {
+    col <- .subset2(xo, j)
+    # Without attributes there are no names to remove
+    if (!is.null(attributes(col)) && !is_bare_list(col)) {
+      xo[[j]] <- vectbl_set_names(col, NULL)
+    }
+  }
+
+  attr(xo, "row.names") <- .set_row_names(nrow)
+  class(xo) <- "data.frame"
+  xo
 }
 
 #' @export
 `names<-.tbl_df` <- function(x, value) {
+  if (is.character(value) && length(value) == length(x) && !anyNA(value)) {
+    attr(x, "names") <- as.character(value)
+    return(x)
+  }
+
   # workaround for RStudio v1.1, which relies on the ability to set data.frame names to NULL
   if (is.null(value) && is_rstudio()) {
     attr(x, "names") <- NULL
