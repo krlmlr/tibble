@@ -114,8 +114,13 @@ as_tibble.data.frame <- function(
       old_rownames <- seq_len(abs(old_rownames[2L]))
     }
     old_rownames <- as.character(old_rownames)
-    if (is_bare_character(rownames, 1L)) {
-      # Avoids the cost of `tibble()` in `add_column()`
+    if (
+      is_bare_character(rownames, 1L) &&
+        nzchar(rownames) &&
+        length(old_rownames) == fast_nrow(result)
+    ) {
+      # Avoids the cost of `tibble()` in `add_column()`,
+      # which recycles and raises the errors
       col <- set_names(list(old_rownames), rownames)
       return(insert_columns(result, col, 0L, "minimal"))
     }
