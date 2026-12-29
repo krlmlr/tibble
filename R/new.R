@@ -132,8 +132,19 @@ check_minimal_names <- function(x) {
   invisible(x)
 }
 
+# Same as `map_int(x, vec_size)`, checks all elements at once
 col_lengths <- function(x) {
-  vctrs::list_sizes(unclass(x))
+  # `map_int()` also dispatches on `as.list()`
+  cols <- if (is.object(x)) as.list(x) else x
+
+  if (!is_plain_list(cols) || !list_sizes_works(cols)) {
+    # Raises the error for elements that aren't vectors
+    return(map_int(x, vec_size))
+  }
+
+  sizes <- vctrs::list_sizes(cols)
+  names(sizes) <- names(x)
+  sizes
 }
 
 validate_nrow <- function(names, lengths, nrow) {

@@ -97,6 +97,54 @@ test_that("work around structure() bug (#852)", {
   expect_false(has_rownames(structure(trees, .drop = FALSE)))
 })
 
+test_that("rownames_to_column() and rowid_to_column() keep attributes", {
+  df <- data.frame(a = 1:2, row.names = c("x", "y"))
+  attr(df, "foo") <- "bar"
+
+  exp <- data.frame(rowname = c("x", "y"), a = 1:2)
+  attr(exp, "foo") <- "bar"
+  expect_identical(attributes(rownames_to_column(df))[["foo"]], "bar")
+  expect_equal(rownames_to_column(df), exp)
+
+  tbl <- new_tibble(list(a = 3:4), foo = "bar")
+  expect_identical(
+    rowid_to_column(tbl),
+    new_tibble(list(rowid = 1:2, a = 3:4), foo = "bar")
+  )
+  expect_identical(
+    rownames_to_column(tbl),
+    new_tibble(list(rowname = c("1", "2"), a = 3:4), foo = "bar")
+  )
+})
+
+test_that("rownames_to_column() and rowid_to_column() work without rows or columns", {
+  expect_identical(
+    rowid_to_column(tibble(a = 1)[0, ]),
+    tibble(rowid = integer(), a = numeric())
+  )
+  expect_identical(
+    rownames_to_column(tibble(a = 1)[0, ]),
+    tibble(rowname = character(), a = numeric())
+  )
+  expect_identical(rowid_to_column(tibble(.rows = 2)), tibble(rowid = 1:2))
+  expect_identical(
+    rownames_to_column(data.frame(row.names = c("x", "y"))),
+    data.frame(rowname = c("x", "y"))
+  )
+})
+
+test_that("rownames_to_column() and rowid_to_column() reject bad names", {
+  df <- data.frame(a = 1:2)
+  dup <- set_names(data.frame(1:2, 3:4), c("a", "a"))
+
+  expect_error(rownames_to_column(df, 1))
+  expect_error(rownames_to_column(df, c("x", "y")))
+  expect_error(rownames_to_column(df, ""), class = "tibble_error")
+  expect_error(rownames_to_column(df, "..1"), class = "tibble_error")
+  expect_error(rownames_to_column(dup), class = "lifecycle_error_deprecated")
+  expect_error(rowid_to_column(dup), class = "lifecycle_error_deprecated")
+})
+
 test_that("output test", {
   expect_snapshot(error = TRUE, {
     rownames_to_column(mtcars, "cyl")

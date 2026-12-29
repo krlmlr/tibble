@@ -159,7 +159,7 @@ add_column <- function(
 
   if (nrow(df) != nrow(.data)) {
     if (nrow(df) == 1) {
-      df <- df[rep(1L, nrow(.data)), ]
+      df <- vec_recycle(df, nrow(.data))
     } else {
       abort_incompatible_new_cols(nrow(.data), df)
     }
@@ -167,11 +167,12 @@ add_column <- function(
 
   pos <- pos_from_before_after_names(.before, .after, colnames(.data))
 
-  if (is_tibble(.data) && pos == trunc(pos)) {
+  # `[<-.data.frame` changes names, methods for subclasses can do anything,
+  # and `[` raises the errors for invalid positions.
+  if (identical(oldClass(.data), tibble_class) && is_whole_number(pos)) {
     return(insert_columns(.data, df, pos, .name_repair))
   }
 
-  # `[<-.data.frame` has its own idea of names, and `[` rejects fractions
   end_pos <- ncol(.data) + seq_len(ncol(df))
 
   indexes_before <- rlang::seq2(1L, pos)
@@ -188,7 +189,8 @@ add_column <- function(
 }
 
 # Works on bare lists, to avoid the cost of `[` and `[<-` for data frames.
-# `cols` must be a list of vectors with as many rows as `data`.
+# Doesn't call methods, `data` must be a tibble or a data frame without subclass.
+# `cols` must be a named list of vectors with as many rows as `data`.
 insert_columns <- function(data, cols, pos, .name_repair, call = caller_env()) {
   xo <- unclass(data)
 
@@ -198,8 +200,11 @@ insert_columns <- function(data, cols, pos, .name_repair, call = caller_env()) {
   vectbl_restore(out, data)
 }
 
-
 # helpers -----------------------------------------------------------------
+
+is_whole_number <- function(x) {
+  is.numeric(x) && !is.na(x) && x == trunc(x)
+}
 
 pos_from_before_after_names <- function(
   before,
