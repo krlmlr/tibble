@@ -177,11 +177,19 @@ turn_frame_data_into_tibble <- function(names, rest, call = caller_env()) {
   new_tibble(frame_col, nrow = nrow)
 }
 
-# Same as `!some(x, needs_list_col)`, checks all elements at once
+# Same as `!some(x, needs_list_col)` for a nonempty bare list, checks all elements at once
 has_only_scalars <- function(x) {
-  vctrs::list_all_vectors(x) &&
-    all(vctrs::list_sizes(x) == 1L) &&
-    !any(vapply(x, is.list, NA))
+  # List columns are usually found with the first cell
+  if (needs_list_col(x[[1L]])) {
+    return(FALSE)
+  }
+  if (length(x) == 1L) {
+    return(TRUE)
+  }
+
+  !any(vapply(x, is.list, NA)) &&
+    list_sizes_works(x) &&
+    all(vctrs::list_sizes(x) == 1L)
 }
 
 turn_frame_data_into_frame_matrix <- function(
@@ -189,8 +197,8 @@ turn_frame_data_into_frame_matrix <- function(
   rest,
   call = caller_env()
 ) {
-  list_cols <- which(map_lgl(rest, needs_list_col))
-  if (has_length(list_cols)) {
+  if (length(rest) > 0 && !has_only_scalars(rest)) {
+    list_cols <- which(map_lgl(rest, needs_list_col))
     abort_frame_matrix_list(list_cols, call)
   }
 

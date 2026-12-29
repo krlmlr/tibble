@@ -430,6 +430,30 @@ test_that("as_tibble() can convert row names for zero-row tibbles", {
   expect_identical(unclass(tbl_df), unclass(df))
 })
 
+test_that("as_tibble() supports any name in `rownames =` that isn't empty", {
+  df <- data.frame(a = 1:2, row.names = c("x", "y"))
+
+  expect_named(as_tibble(df, rownames = "a"), c("a", "a"))
+  expect_named(as_tibble(df, rownames = "..1"), c("..1", "a"))
+  expect_named(as_tibble(df, rownames = c(n = "id")), c("id", "a"))
+  expect_error(as_tibble(df, rownames = ""))
+  expect_error(as_tibble(df, rownames = 1))
+})
+
+test_that("as_tibble() checks the size with `rownames =` and `.rows =`", {
+  no_cols <- data.frame(row.names = c("x", "y", "z"))
+  expect_error(
+    as_tibble(no_cols, rownames = "id", .rows = 2),
+    class = "tibble_error"
+  )
+
+  no_cols <- data.frame(row.names = "x")
+  expect_identical(
+    as_tibble(no_cols, rownames = "id", .rows = 2),
+    tibble(id = c("x", "x"))
+  )
+})
+
 test_that("as_tibble() converts implicit row names when `rownames =` is passed", {
   df <- data.frame(a = 1:3, b = 2:4)
   expect_equal(

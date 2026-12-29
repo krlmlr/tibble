@@ -159,6 +159,15 @@ test_that("add_row() works when adding zero row input (#809)", {
   expect_identical(add_row(x, ), x)
 })
 
+test_that("add_row() reports each unknown variable once, in order", {
+  df <- tibble(a = 1)
+
+  expect_tibble_abort(
+    add_row(df, z = 1, a = 2, b = 3, z = 4, .name_repair = "minimal"),
+    abort_incompatible_new_rows(c("z", "b"))
+  )
+})
+
 # add_column ------------------------------------------------------------
 
 test_that("can add new column", {
@@ -325,6 +334,121 @@ test_that("missing row names stay missing when adding column", {
   expect_false(has_rownames(add_column(trees, x = 1:31, .after = 0)))
   expect_false(has_rownames(add_column(trees, x = 1:31, .after = ncol(trees))))
   expect_false(has_rownames(add_column(trees, x = 1:31, .before = 2)))
+})
+
+test_that("add_column() inserts at all positions", {
+  df <- tibble(a = 1, b = 2)
+
+  names_with <- function(...) names(add_column(df, z = 3, ...))
+  expect_identical(names_with(), c("a", "b", "z"))
+  expect_identical(names_with(.before = 1), c("z", "a", "b"))
+  expect_identical(names_with(.before = "b"), c("a", "z", "b"))
+  expect_identical(names_with(.before = -1), c("z", "a", "b"))
+  expect_identical(names_with(.before = -Inf), c("z", "a", "b"))
+  expect_identical(names_with(.after = 1L), c("a", "z", "b"))
+  expect_identical(names_with(.after = "a"), c("a", "z", "b"))
+  expect_identical(names_with(.after = 9), c("a", "b", "z"))
+  expect_identical(names_with(.after = Inf), c("a", "b", "z"))
+})
+
+test_that("add_column() fails for missing and fractional positions", {
+  df <- tibble(a = 1, b = 2)
+
+  expect_error(add_column(df, z = 3, .after = NA_real_))
+  expect_error(add_column(df, z = 3, .after = NaN))
+  expect_error(add_column(df, z = 3, .after = 0.5))
+})
+
+test_that("add_column() keeps the attributes of a tibble but not its row names", {
+  df <- new_tibble(list(a = 1:2, b = 3:4), foo = "bar")
+  attr(df, "row.names") <- c("x", "y")
+
+  expect_identical(
+    add_column(df, z = 5:6, .after = 1),
+    new_tibble(list(a = 1:2, z = 5:6, b = 3:4), foo = "bar")
+  )
+  expect_identical(attr(df, "row.names"), c("x", "y"))
+  expect_named(df, c("a", "b"))
+})
+
+test_that("add_column() calls the methods for subclasses", {
+  rlang::local_bindings(
+    `[.tibble_test_add_column` = function(x, ...) abort("called `[`"),
+    .env = globalenv()
+  )
+
+  df <- new_tibble(list(a = 1:2), class = "tibble_test_add_column")
+  expect_error(add_column(df, b = 1:2), "called `[`", fixed = TRUE)
+  expect_error(rowid_to_column(df), "called `[`", fixed = TRUE)
+})
+
+test_that("add_column() keeps groups", {
+  skip_if_not_installed("dplyr")
+
+  df <- tibble(a = c(1, 1, 2), b = 1:3)
+  new <- tibble(z = 1L, a = c(1, 1, 2), b = 1:3)
+
+  expect_equal(
+    add_column(dplyr::group_by(df, a), z = 1L, .before = 1),
+    dplyr::group_by(new, a)
+  )
+  expect_equal(
+    add_column(dplyr::rowwise(df, a), z = 1L, .before = 1),
+    dplyr::rowwise(new, a)
+  )
+})
+
+test_that("add_column() repairs all names together", {
+  df <- tibble(a = 1, b = 2)
+
+  expect_named(
+    add_column(df, a = 3, .before = 1, .name_repair = "minimal"),
+    c("a", "a", "b")
+  )
+  expect_named(
+    add_column(df, a = 3, .before = 1, .name_repair = "unique_quiet"),
+    c("a...1", "a...2", "b")
+  )
+  expect_named(
+    add_column(df, a = 3, .after = 1, .name_repair = make.unique),
+    c("a", "a.1", "b")
+  )
+  expect_named(
+    add_column(
+      tibble(a = 1, a = 2, .name_repair = "minimal"),
+      z = 3,
+      .after = 1,
+      .name_repair = "minimal"
+    ),
+    c("a", "z", "a")
+  )
+})
+
+test_that("add_column() keeps and recycles data frames, matrices and lists", {
+  df <- tibble(a = 1:2)
+
+  expect_identical(
+    add_column(
+      df,
+      d = tibble(x = 1, y = list(1:2)),
+      m = matrix(1:2, 1),
+      l = list(NULL),
+      n = c(u = 1),
+      f = factor("v")
+    ),
+    tibble(
+      a = 1:2,
+      d = tibble(x = c(1, 1), y = list(1:2, 1:2)),
+      m = matrix(c(1L, 1L, 2L, 2L), 2),
+      l = list(NULL, NULL),
+      n = c(u = 1, u = 1),
+      f = factor(c("v", "v"))
+    )
+  )
+  expect_identical(
+    add_column(df[0, ], m = matrix(1:2, 1)),
+    tibble(a = integer(), m = matrix(integer(), 0, 2))
+  )
 })
 
 test_that("output test", {
