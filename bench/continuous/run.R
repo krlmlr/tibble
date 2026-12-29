@@ -289,10 +289,16 @@ versions <- vapply(
   ""
 )
 env <- c(
+  # The branch shows at once if `base` is not the intended one.
   sprintf(
-    "%s: `%s` (tibble %s)",
+    "%s: `%s`%s (tibble %s)",
     labels,
     substr(refs$sha, 1, 10),
+    ifelse(
+      labels == "head",
+      "",
+      sprintf(", merge base with `%s`", refs$ref)
+    ),
     vapply(refs$lib, function(l) as.character(packageVersion("tibble", l)), "")
   ),
   paste0(R.version.string, ", ", R.version$platform),
