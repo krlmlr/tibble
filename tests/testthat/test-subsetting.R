@@ -1300,3 +1300,166 @@ test_that("[<- and [[<- mention the assignment for bad subscripts", {
   df[c(FALSE, TRUE)] <- 0L
   expect_identical(df$b, rep(0L, 3))
 })
+
+test_that("[<- assigns rows of many columns like it assigns each column", {
+  df <- tibble(
+    int = 1:3,
+    dbl = c(0.5, 1.5, 2.5),
+    chr = letters[1:3],
+    lgl = c(TRUE, FALSE, NA),
+    fct = factor(c("a", "b", "a")),
+    date = as.Date("2020-01-01") + 0:2,
+    dttm = as.POSIXct("2020-01-01", tz = "UTC") + 0:2,
+    lst = list(1, "b", NULL),
+    df = tibble(x = 1:3, y = letters[1:3]),
+    mat = matrix(1:6, ncol = 2),
+    rcrd = vctrs::new_rcrd(list(a = 1:3)),
+    named = c(x = 1, y = 2, z = 3)
+  )
+  df <- vctrs::vec_cbind(df, set_names(df, paste0(names(df), "2")))
+  original <- df
+  by_col <- function(i, value) {
+    for (j in seq_along(df)) {
+      df[i, j] <- value[j]
+    }
+    df
+  }
+
+  out <- df
+  out[1, ] <- df[3, ]
+  expect_identical(out, by_col(1, df[3, ]))
+  expect_identical(out$lst, list(NULL, "b", NULL))
+  expect_identical(out$df, tibble(x = c(3L, 2:3), y = c("c", "b", "c")))
+  expect_identical(out$named, c(x = 3, y = 2, z = 3))
+
+  out <- df
+  out[c(3, 1), ] <- df[1:2, ]
+  expect_identical(out, by_col(c(3, 1), df[1:2, ]))
+
+  out <- df
+  out[2:3, ] <- df[1, ]
+  expect_identical(out, by_col(2:3, df[1, ]))
+
+  out <- df
+  out[2, 24:1] <- df[1, 24:1]
+  expect_identical(out, by_col(2, df[1, ]))
+
+  out <- df
+  out[2, ] <- NA
+  expect_identical(out$int, c(1L, NA, 3L))
+  expect_identical(out$fct, factor(c("a", NA, "a"), levels = c("a", "b")))
+  expect_identical(out$lst, list(1, NULL, NULL))
+  expect_identical(out[c(1, 3), ], df[c(1, 3), ])
+
+  out <- df
+  out[4, ] <- df[2, ]
+  expect_identical(out[1:3, ], df)
+  expect_identical(out$chr, c("a", "b", "c", "b"))
+
+  out <- df
+  out[integer(), ] <- df[1, ]
+  expect_identical(out, df)
+  out[integer(), ] <- df[0, ]
+  expect_identical(out, df)
+
+  expect_identical(df, original)
+})
+
+test_that("[<- matches many columns by position and keeps attributes", {
+  df <- new_tibble(
+    set_names(as.list(1:20), c("a", "a", NA, "", letters[5:20])),
+    nrow = 1,
+    foo = "bar",
+    class = "sub"
+  )
+  value <- set_names(as.list(20:1), letters[20:1])
+
+  out <- df
+  out[1, ] <- value
+
+  expect_identical(lapply(seq_along(out), function(j) out[[j]]), as.list(20:1))
+  expect_identical(attributes(out), attributes(df))
+})
+
+test_that("[<- can change the type of logical columns among many", {
+  df <- new_tibble(set_names(as.list(1:20), letters[1:20]), nrow = 1)
+  df <- df[c(1, 1), ]
+  df$b <- NA
+  df$c <- NA
+  value <- set_names(as.list(1:20), letters[1:20])
+
+  out <- df
+  out[1, ] <- value
+  expect_identical(out$a, c(1L, 1L))
+  expect_identical(out$b, c(2L, NA))
+  expect_identical(out$c, c(3L, NA))
+
+  value$b <- "x"
+  value$c <- TRUE
+  out <- df
+  out[1, ] <- value
+  expect_identical(out$b, c("x", NA))
+  expect_identical(out$c, c(TRUE, NA))
+})
+
+test_that("[<- recycles each element when assigning to many columns", {
+  df <- new_tibble(set_names(rep(list(1:3), 20), letters[1:20]), nrow = 3)
+  value <- rep(list(0L), 20)
+  value[[5]] <- 8:9
+
+  out <- df
+  out[2:3, ] <- value
+  expect_identical(out$a, c(1L, 0L, 0L))
+  expect_identical(out$e, c(1L, 8L, 9L))
+
+  value[[5]] <- 7:9
+  expect_error(
+    df[2:3, ] <- value,
+    class = "tibble_error_assign_incompatible_size"
+  )
+})
+
+test_that("[<- reports the first offending column of many", {
+  df <- new_tibble(set_names(rep(list(1:3), 20), letters[1:20]), nrow = 3)
+  value <- as.list(1:20)
+  value[[11]] <- "x"
+  value[[7]] <- 1.5
+  original <- df
+
+  cnd <- expect_error(
+    df[2, ] <- value,
+    class = "tibble_error_assign_incompatible_type"
+  )
+  expect_identical(cnd$j, 7L)
+  expect_identical(cnd$name, "g")
+  expect_s3_class(cnd$parent, "vctrs_error_cast_lossy")
+  expect_identical(df, original)
+})
+
+test_that("[<- signals warnings of the columns once for many columns", {
+  local_bindings(
+    vec_cast.tibble_noisy.tibble_noisy = function(x, to, ...) {
+      warning("Noisy cast")
+      x
+    },
+    .env = global_env()
+  )
+  df <- new_tibble(set_names(rep(list(1:3), 20), letters[1:20]), nrow = 3)
+  df$b <- structure(1:3, class = "tibble_noisy")
+  value <- as.list(1:20)
+  value[[2]] <- structure(7L, class = "tibble_noisy", foo = "bar")
+  value[[12]] <- "x"
+
+  warnings <- character()
+  expect_error(
+    withCallingHandlers(
+      df[1, ] <- value,
+      warning = function(cnd) {
+        warnings <<- c(warnings, conditionMessage(cnd))
+        invokeRestart("muffleWarning")
+      }
+    ),
+    class = "tibble_error_assign_incompatible_type"
+  )
+  expect_identical(warnings, "Noisy cast")
+})

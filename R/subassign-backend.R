@@ -242,70 +242,15 @@ tbl_expand_to_nrow <- function(x, i, call = caller_env()) {
 tbl_subassign_row <- function(x, i, value, i_arg, value_arg, call) {
   recycled_value <- vectbl_recycle_rhs_cols(value, length(x), call)
 
-  if (!can_assign_all_cols(x, recycled_value)) {
-    return(tbl_subassign_row_each(
-      x,
-      i,
-      value,
-      recycled_value,
-      i_arg,
-      value_arg,
-      call
-    ))
+  # Avoid the overhead of one `vec_assign()` call per column.
+  # The setup only pays off for more than about a dozen columns.
+  if (length(x) >= 16L) {
+    xo <- tbl_subassign_row_all(x, i, recycled_value)
+    if (!is.null(xo)) {
+      return(xo)
+    }
   }
 
-  # Avoid the overhead of one `vec_assign()` call per column.
-  # The names are irrelevant, `vec_assign()` would match columns by name.
-  col_names <- as.character(seq_along(x))
-  names(recycled_value) <- col_names
-  xo <- x
-  attributes(xo) <- list(names = col_names)
-
-  xo <- withCallingHandlers(
-    vec_assign(
-      new_data_frame(xo, n = vec_size(x[[1L]])),
-      i,
-      new_data_frame(recycled_value, n = vec_size(recycled_value[[1L]]))
-    ),
-    vctrs_error = function(cnd) {
-      # Side effect: find the offending column, throw error
-      tbl_subassign_row_each(
-        x,
-        i,
-        value,
-        recycled_value,
-        i_arg,
-        value_arg,
-        call
-      )
-    }
-  )
-
-  attributes(xo) <- attributes(x)
-  xo
-}
-
-# Logical columns need `vectbl_assign()`: `NA` can be coerced to any type.
-# All values must have the same size.
-# The setup only pays off for more than a few columns.
-can_assign_all_cols <- function(x, value) {
-  length(x) >= 10L &&
-    !any(vapply(x, is.logical, NA)) &&
-    !any(vapply(value, is.logical, NA)) &&
-    vctrs::list_all_vectors(x) &&
-    vctrs::list_all_vectors(value) &&
-    length(unique(vctrs::list_sizes(value))) == 1L
-}
-
-tbl_subassign_row_each <- function(
-  x,
-  i,
-  value,
-  recycled_value,
-  i_arg,
-  value_arg,
-  call
-) {
   withCallingHandlers(
     for (j in seq_along(x)) {
       x[[j]] <- vectbl_assign(x[[j]], i, recycled_value[[j]])
@@ -326,6 +271,51 @@ tbl_subassign_row_each <- function(
   )
 
   x
+}
+
+# Shortcut for `tbl_subassign_row()`: assigns to all columns in one call.
+# Returns `NULL` if this isn't possible.
+# This includes all errors and warnings,
+# so that the caller finds the offending column and signals each of them once.
+tbl_subassign_row_all <- function(x, i, value) {
+  # `vectbl_assign()` may change the type of logical columns
+  is_lgl <- vapply(x, is.logical, NA)
+  if (any(is_lgl) && !all(vapply(value[is_lgl], is.logical, NA))) {
+    return(NULL)
+  }
+
+  # `vec_assign()` matches columns by name, but we need to match by position
+  names <- list(names = as.character(seq_along(x)))
+
+  tryCatch(
+    {
+      n <- vctrs::list_sizes(x)
+      n_value <- vctrs::list_sizes(value)
+
+      # `vec_assign()` relies on columns of the same size.
+      # An element of size zero may be `NULL`, which isn't a valid column.
+      if (
+        n[[1L]] > 0L &&
+          n_value[[1L]] > 0L &&
+          all(n == n[[1L]]) &&
+          all(n_value == n_value[[1L]])
+      ) {
+        xo <- x
+        attributes(xo) <- names
+        attributes(value) <- names
+
+        xo <- vec_assign(
+          new_data_frame(xo, n = n[[1L]]),
+          i,
+          new_data_frame(value, n = n_value[[1L]])
+        )
+        attributes(xo) <- attributes(x)
+        xo
+      }
+    },
+    error = function(cnd) NULL,
+    warning = function(cnd) NULL
+  )
 }
 
 vectbl_assign <- function(x, i, value) {
