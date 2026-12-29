@@ -84,11 +84,19 @@ rowid_to_column <- function(.data, var = "rowid") {
   remove_rownames(new_df)
 }
 
-# Avoids the cost of `tibble()` in `add_column()`, which raises the errors
+# Avoids the cost of `tibble()` in `add_column()`,
+# which raises the errors and calls the methods for subclasses.
+# `value` must be a vector with as many elements as `data` has rows.
 prepend_column <- function(data, name, value) {
-  names <- c(name, names2(data))
-  if (is_bare_character(name, 1L) && needs_no_repair(names, "check_unique")) {
-    insert_columns(data, set_names(list(value), name), 0L, "check_unique")
+  class <- oldClass(data)
+
+  if (
+    (identical(class, "data.frame") || identical(class, tibble_class)) &&
+      is_bare_character(name, 1L) &&
+      needs_no_repair(c(name, names2(data)), "check_unique")
+  ) {
+    cols <- set_names(list(value), name)
+    insert_columns(data, cols, 0L, "check_unique")
   } else {
     add_column(data, !!name := value, .before = 1)
   }

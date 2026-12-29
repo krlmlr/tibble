@@ -87,10 +87,10 @@ NULL
 #' @param exact Ignored, with a warning.
 #' @export
 `[[.tbl_df` <- function(x, i, j, ..., exact = TRUE) {
-  # Shortcut for `x[["name"]]` and `x[[1]]`,
-  # `nargs()` also counts empty arguments
+  # Shortcut for `x[["name"]]` and `x[[1]]`.
+  # `nargs()` also counts empty arguments, `x[["name", ]]` remains an error.
   if (nargs() == 2L && !missing(i)) {
-    if (is_simple_string(i) || is_simple_location(i, length(x))) {
+    if (is_simple_name(i) || is_simple_location(i, length(x))) {
       return(.subset2(x, i))
     }
   }
@@ -260,20 +260,12 @@ tbl_subset2 <- function(x, j, j_arg, call = caller_env()) {
   .subset2(x, j)
 }
 
-# These helpers identify scalar subscripts that need no further checks,
-# all others are left to vctrs, which also raises the errors.
-is_simple_string <- function(x) {
-  is.character(x) &&
-    length(x) == 1L &&
-    !is.object(x) &&
-    !is.matrix(x) &&
-    !is.na(x)
-}
-
+# Is this a scalar position that needs no further checks?
+# All other subscripts are left to vctrs, which also raises the errors.
 is_simple_location <- function(x, n) {
-  is.numeric(x) &&
+  is.null(attributes(x)) &&
+    is.numeric(x) &&
     length(x) == 1L &&
-    is.null(attributes(x)) &&
     !is.na(x) &&
     x >= 1 &&
     x <= n &&
@@ -393,31 +385,48 @@ vectbl_as_row_index <- function(
 
 # Shortcut for subscripts that need no further checks.
 # `NULL` means that vctrs must decide, it also raises all errors.
-# vctrs is faster at computing the complement for many rows.
 simple_locations <- function(i, n, names = NULL) {
   if (is.object(i) || length(i) == 0L || !is.null(dim(i))) {
     return(NULL)
   }
 
   if (is.numeric(i)) {
-    if (anyNA(i) || (is.double(i) && any(i != trunc(i)))) {
+    if (anyNA(i)) {
+      return(NULL)
+    }
+
+    # Checking the range first keeps the detour short for negative subscripts
+    # that are left to vctrs
+    if (min(i) >= 1) {
+      valid <- max(i) <= n
+    } else {
+      valid <- n <= max_simple_scan && max(i) <= -1 && min(i) >= -n
+    }
+
+    if (!valid || (is.double(i) && any(i != trunc(i)))) {
       NULL
-    } else if (min(i) >= 1 && max(i) <= n) {
+    } else if (i[[1L]] > 0) {
       as.integer(i)
-    } else if (n <= 1000 && max(i) <= -1 && min(i) >= -n) {
+    } else {
       seq_len(n)[i]
     }
   } else if (is.logical(i)) {
-    if (n <= 1000 && length(i) == n && !anyNA(i)) {
+    if (n <= max_simple_scan && length(i) == n && !anyNA(i)) {
       as.integer(which(i))
     }
   } else if (is.character(i) && !is.null(names)) {
     loc <- match(i, names)
+    # Missing and empty strings are errors, even if there is such a name
     if (!anyNA(loc) && !anyNA(i) && all(nzchar(i))) {
       loc
     }
   }
 }
+
+# Negative and logical subscripts need work proportional to `n`.
+# The fixed overhead of vctrs dominates up to a few thousand elements,
+# beyond that base R is slower than vctrs, for some subscripts several times.
+max_simple_scan <- 1000L
 
 fix_oob <- function(i, n, warn = TRUE) {
   if (any(i > 0, na.rm = TRUE)) {
