@@ -6,9 +6,16 @@ tbl_subset_matrix <- function(x, j, j_arg, call = caller_env()) {
     return(unspecified())
   }
 
-  values <- map2(x[col_idx], cells[col_idx], vec_slice)
+  xo <- unclass(x)
+  values <- vector("list", length(col_idx))
+  for (k in seq_along(col_idx)) {
+    j <- col_idx[[k]]
+    values[[k]] <- vec_slice(xo[[j]], cells[[j]])
+  }
 
-  # Also checks conformity of vectors:
+  names(values) <- names(x)[col_idx]
+
+  # Also checks conformity of vectors, the names are used in the error message:
   unname(vec_c(!!!values, .name_spec = ~.x))
 }
 
@@ -67,17 +74,11 @@ matrix_to_cells <- function(j, x, j_arg, call = caller_env()) {
     abort_subset_matrix_must_have_same_dimensions(j_arg, call)
   }
 
-  # Need unlist(list(...)) because apply() isn't type stable if the return has the same length everywhere
-  # FIXME: Faster with a C implementation?
-  cells <- unlist(apply(j, 2, function(x) list(which(x))), recursive = FALSE)
-  cells
+  .Call(`tibble_matrix_to_cells`, j)
 }
 
 cells_to_col_idx <- function(cells) {
-  sizes <- map_int(cells, vec_size)
-  col_idx <- which(sizes > 0)
-
-  col_idx
+  which(lengths(cells) > 0)
 }
 
 # Errors ------------------------------------------------------------------
