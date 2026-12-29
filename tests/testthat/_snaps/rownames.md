@@ -1,3 +1,16 @@
+# rownames_to_column() and rowid_to_column() reject bad names
+
+    Code
+      rownames_to_column(df, 1)
+    Condition
+      Error in `quos()`:
+      ! The LHS of `:=` must be a string, not the number 1.
+    Code
+      rownames_to_column(df, c("x", "y"))
+    Condition
+      Error in `quos()`:
+      ! The LHS of `:=` must be a string, not a character vector.
+
 # output test
 
     Code

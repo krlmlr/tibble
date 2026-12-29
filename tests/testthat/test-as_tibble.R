@@ -436,8 +436,10 @@ test_that("as_tibble() supports any name in `rownames =` that isn't empty", {
   expect_named(as_tibble(df, rownames = "a"), c("a", "a"))
   expect_named(as_tibble(df, rownames = "..1"), c("..1", "a"))
   expect_named(as_tibble(df, rownames = c(n = "id")), c("id", "a"))
-  expect_error(as_tibble(df, rownames = ""))
-  expect_error(as_tibble(df, rownames = 1))
+  expect_snapshot(error = TRUE, {
+    as_tibble(df, rownames = "")
+    as_tibble(df, rownames = 1)
+  })
 })
 
 test_that("as_tibble() checks the size with `rownames =` and `.rows =`", {
