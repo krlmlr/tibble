@@ -182,6 +182,68 @@ test_that("formattable (#785)", {
   )
 })
 
+test_that("tribble() creates a list if any cell isn't a scalar", {
+  expect_identical(tribble(~x, 1, 2:3)$x, list(1, 2:3))
+  expect_identical(tribble(~x, 1, NULL)$x, list(1, NULL))
+  expect_identical(tribble(~x, 1, integer())$x, list(1, integer()))
+  expect_identical(tribble(~x, 1, mean)$x, list(1, mean))
+  expect_identical(tribble(~x, 1, quote(y))$x, list(1, quote(y)))
+  expect_identical(tribble(~x, 1, list(2))$x, list(1, list(2)))
+  expect_identical(tribble(~x, 1, pairlist(2))$x, list(1, pairlist(2)))
+  expect_identical(tribble(~x, list(1), 2)$x, list(list(1), 2))
+
+  # These are lists of size one
+  df <- data.frame(a = 1)
+  expect_identical(tribble(~x, 1, df)$x, list(1, df))
+  lt <- as.POSIXlt("2020-01-01", tz = "UTC")
+  expect_identical(tribble(~x, 1, lt)$x, list(1, lt))
+  rcrd <- new_rcrd(list(a = 1))
+  expect_identical(tribble(~x, rcrd, rcrd)$x, list(rcrd, rcrd))
+})
+
+test_that("tribble() combines cells of size one", {
+  expect_identical(tribble(~x, 1L, NA, 2.5)$x, c(1, NA, 2.5))
+  expect_identical(
+    tribble(~x, factor("a"), factor("b"))$x,
+    factor(c("a", "b"))
+  )
+  expect_identical(
+    tribble(~x, matrix(1:2, 1), matrix(3:4, 1))$x,
+    matrix(1:4, 2, byrow = TRUE)
+  )
+  expect_identical(tribble(~x, c(a = 1), c(b = 2))$x, c(1, 2))
+})
+
+test_that("tribble() keeps unusual column names", {
+  expect_identical(names(tribble(~a, ~a, 1, 2)), c("a", "a"))
+  expect_identical(names(tribble(~"", ~`b c`, 1, 2)), c("", "b c"))
+  expect_identical(names(tribble(~"", ~`b c`)), c("", "b c"))
+})
+
+test_that("tribble() names the column that can't be combined", {
+  expect_error(
+    tribble(~a, ~`b c`, 1, "x", 2, 3),
+    "Can't create column `b c`",
+    class = "tibble_error_tribble_c",
+    fixed = TRUE
+  )
+})
+
+test_that("tribble() works with many rows and columns", {
+  rows <- rep(list(1, "a"), 1000)
+  expect_identical(
+    tribble(~x, ~y, !!!rows),
+    tibble(x = rep(1, 1000), y = rep("a", 1000))
+  )
+
+  names <- paste0("x", 1:200)
+  formulas <- lapply(names, function(x) new_formula(NULL, as.name(x)))
+  expect_identical(
+    tribble(!!!formulas, !!!as.list(1:400)),
+    tibble(!!!set_names(lapply(1:200, function(i) c(i, i + 200L)), names))
+  )
+})
+
 # ---- frame_matrix() ----
 
 test_that("frame_matrix constructs a matrix as expected", {
@@ -219,6 +281,13 @@ test_that("frame_matrix cannot have list columns", {
       4:6
     ),
     abort_frame_matrix_list(c(2, 4))
+  )
+})
+
+test_that("frame_matrix() reports all cells that aren't scalars", {
+  expect_tibble_abort(
+    frame_matrix(~x, ~y, 1, NULL, mean, 2, list(3), 4),
+    abort_frame_matrix_list(c(2, 3, 5))
   )
 })
 
