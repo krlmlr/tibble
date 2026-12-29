@@ -127,7 +127,7 @@ check_minimal_names <- function(x) {
 }
 
 col_lengths <- function(x) {
-  map_int(x, vec_size)
+  vctrs::list_sizes(unclass(x))
 }
 
 validate_nrow <- function(names, lengths, nrow) {
