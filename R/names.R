@@ -35,8 +35,13 @@ set_repaired_names <- function(
   quiet = FALSE,
   call = caller_env()
 ) {
-  # Empty objects may lack names, `set_names()` adds them
-  if (length(x) > 0 && needs_no_repair(names2(x), .name_repair)) {
+  # `set_names()` adds names to empty objects that lack them,
+  # and removes attributes from the names
+  if (
+    length(x) > 0 &&
+      is.null(attributes(names2(x))) &&
+      needs_no_repair(names2(x), .name_repair)
+  ) {
     return(x)
   }
 
@@ -96,7 +101,7 @@ needs_no_repair <- function(name, .name_repair) {
     !anyNA(name) &&
     all(nzchar(name)) &&
     !any(startsWith(name, "..")) &&
-    # Invalid strings trigger a warning
+    # `vec_as_names()` may warn about invalid strings, depending on the locale
     all(validEnc(name)) &&
     !anyDuplicated.default(name)
 }

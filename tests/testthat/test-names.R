@@ -45,6 +45,12 @@ test_that("set_repaired_names() keeps attributes and adds names to empty objects
 })
 
 test_that("set_repaired_names() doesn't modify its input", {
+  x <- list(a = 1, b = 2)
+  out <- set_repaired_names(x, repair_hint = FALSE)
+  out$a <- 3
+  names(out)[[2]] <- "c"
+  expect_identical(x, list(a = 1, b = 2))
+
   x <- list(a = 1, a = 2)
   out <- set_repaired_names(
     x,
@@ -53,6 +59,22 @@ test_that("set_repaired_names() doesn't modify its input", {
   )
   expect_named(out, c("a...1", "a...2"))
   expect_named(x, c("a", "a"))
+})
+
+test_that("as_tibble() removes attributes from names", {
+  name <- structure(c(a = "A", b = "B"), foo = "bar")
+
+  x <- structure(list(1:2, 3:4), names = name)
+  expect_identical(attributes(names(x)), attributes(name))
+  expect_identical(names(as_tibble(x)), c("A", "B"))
+
+  df <- structure(data.frame(1:2, 3:4), names = name)
+  expect_identical(attributes(names(df)), attributes(name))
+  expect_identical(names(as_tibble(df)), c("A", "B"))
+  expect_identical(
+    names(set_repaired_names(df, repair_hint = FALSE)),
+    c("A", "B")
+  )
 })
 
 test_that("repaired_names() returns valid names unchanged", {
