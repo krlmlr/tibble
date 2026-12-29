@@ -131,8 +131,14 @@ test_that("a column can be redefined in tibble()", {
     tibble(a = 1, a = a + 1, b = a, .name_repair = "minimal"),
     new_tibble(list(a = 1, a = 2, b = 2), nrow = 1)
   )
-  # `NULL` doesn't replace an existing column
+  # `NULL` doesn't replace an existing column for later expressions,
+  # until a longer column recycles the columns before it
   expect_identical(tibble(a = 1, a = NULL, b = a), tibble(a = 1, b = 1))
+  expect_identical(tibble(a = 1, a = NULL, d = is.null(a))$d, FALSE)
+  expect_identical(
+    tibble(a = 1, a = NULL, b = 1:3, d = is.null(a))$d,
+    c(TRUE, TRUE, TRUE)
+  )
 })
 
 test_that("data frames with an explicit empty name are spliced", {
