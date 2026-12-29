@@ -187,7 +187,7 @@ tibble_row <- function(
     "universal_quiet"
   )
 ) {
-  xs <- enquos(...)
+  xs <- quos(...)
 
   tibble_quos(xs, .rows = 1, .name_repair = .name_repair, single_row = TRUE)
 }
@@ -233,19 +233,24 @@ tibble_quos <- function(
   if (has_length(empty_col_names)) {
     col_names[empty_col_names] <- names(quos_auto_name(xs[empty_col_names]))
   }
-  lengths <- rep_along(xs, 0L)
 
-  output <- rep_along(xs, list(NULL))
+  output <- vector("list", length(xs))
+  is_null <- logical(length(xs))
 
-  env <- new_environment()
+  env <- new.env(parent = emptyenv())
   mask <- new_data_mask_with_data(env)
 
   first_size <- .rows
 
+  # Avoid the cost of `[[.quosures` for each column
+  xs <- unclass(xs)
+
   for (j in seq_along(xs)) {
     res <- eval_tidy(xs[[j]], mask)
 
-    if (!is.null(res)) {
+    if (is.null(res)) {
+      is_null[[j]] <- TRUE
+    } else {
       # Single-row mode: Vectors must be length one,
       # non-vectors are wrapped in a list (which is length one by definition)
       if (single_row) {
@@ -258,26 +263,24 @@ tibble_quos <- function(
         }
       } else {
         # 657
-        res <- check_valid_col(res, col_names[[j]], j, call)
+        if (!vec_is(res)) {
+          res <- check_valid_col(res, col_names[[j]], j, call)
+        }
 
-        lengths[[j]] <- current_size <- vec_size(res)
+        current_size <- vec_size(res)
         if (is.null(first_size)) {
           first_size <- current_size
         } else if (first_size == 1L && current_size != 1L) {
-          idx_to_fix <- seq2(1L, j - 1L)
-          output[idx_to_fix] <- fixed_output <-
-            map(output[idx_to_fix], vec_recycle, current_size)
-
-          # Refill entire data mask
-          map2(
-            output[idx_to_fix],
-            col_names[idx_to_fix],
-            add_to_env2,
-            env = env
-          )
+          # Recycle and refill the entire data mask
+          for (k in seq_len(j - 1L)) {
+            if (!is_null[[k]]) {
+              output[[k]] <- vec_recycle(output[[k]], current_size)
+            }
+            add_to_env2(output[[k]], col_names[[k]], env = env)
+          }
 
           first_size <- current_size
-        } else {
+        } else if (current_size != first_size) {
           res <- vectbl_recycle_rows(
             res,
             first_size,
@@ -289,19 +292,21 @@ tibble_quos <- function(
       }
 
       output[[j]] <- res
-      col_names[[j]] <- add_to_env2(
-        res,
-        given_col_names[[j]],
-        col_names[[j]],
-        env
-      )
+      if (given_col_names[[j]] == "" && is.data.frame(res)) {
+        imap(res, add_to_env, env)
+        # Marks the data frame for splicing
+        col_names[[j]] <- ""
+      } else {
+        env[[col_names[[j]]]] <- res
+      }
     }
   }
 
   names(output) <- col_names
 
-  is_null <- map_lgl(output, is.null)
-  output <- output[!is_null]
+  if (any(is_null)) {
+    output <- output[!is_null]
+  }
 
   output <- splice_dfs(output)
   output <- set_repaired_names(

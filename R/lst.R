@@ -41,22 +41,27 @@ lst_quos <- function(xs) {
   # TODO:
   # - soft-deprecate lst()
 
-  # Evaluate each column in turn
   col_names <- names2(xs)
-  lengths <- rep_along(xs, 0L)
 
-  output <- rep_named(rep_along(xs, ""), list(NULL))
+  output <- vector("list", length(xs))
+  names(output) <- col_names
 
+  # Avoid the cost of `[[.quosures` for each element
+  xs <- unclass(xs)
+
+  env <- new.env(parent = emptyenv())
+
+  # Evaluate each element in turn
   for (i in seq_along(xs)) {
-    unique_output <- output[
-      !duplicated(names(output)[seq_len(i)], fromLast = TRUE)
-    ]
-    res <- eval_tidy(xs[[i]], unique_output)
+    # A new mask each time, to discard assignments made by the expressions
+    res <- eval_tidy(xs[[i]], new_data_mask_with_data(env))
     if (!is.null(res)) {
-      lengths[[i]] <- NROW(res)
       output[[i]] <- res
     }
-    names(output)[[i]] <- col_names[[i]]
+    if (col_names[[i]] != "") {
+      # The last element with this name wins, even if it is `NULL`
+      env[[col_names[[i]]]] <- res
+    }
   }
 
   output
