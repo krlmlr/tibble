@@ -114,6 +114,11 @@ as_tibble.data.frame <- function(
       old_rownames <- seq_len(abs(old_rownames[2L]))
     }
     old_rownames <- as.character(old_rownames)
+    if (is_bare_character(rownames, 1L)) {
+      # Avoids the cost of `tibble()` in `add_column()`
+      col <- set_names(list(old_rownames), rownames)
+      return(insert_columns(result, col, 0L, "minimal"))
+    }
     add_column(
       result,
       !!rownames := old_rownames,

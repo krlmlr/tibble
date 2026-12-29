@@ -53,7 +53,7 @@ add_row <- function(.data, ..., .before = NULL, .after = NULL) {
     df <- tibble(...)
   }
 
-  extra_vars <- setdiff(names(df), names(.data))
+  extra_vars <- unique(names(df)[!(names(df) %in% names(.data))])
   if (has_length(extra_vars)) {
     abort_incompatible_new_rows(extra_vars)
   }
@@ -167,6 +167,11 @@ add_column <- function(
 
   pos <- pos_from_before_after_names(.before, .after, colnames(.data))
 
+  if (is_tibble(.data) && pos == trunc(pos)) {
+    return(insert_columns(.data, df, pos, .name_repair))
+  }
+
+  # `[<-.data.frame` has its own idea of names, and `[` rejects fractions
   end_pos <- ncol(.data) + seq_len(ncol(df))
 
   indexes_before <- rlang::seq2(1L, pos)
@@ -180,6 +185,17 @@ add_column <- function(
 
   out <- set_repaired_names(out, repair_hint = TRUE, .name_repair)
   vectbl_restore(out, .data)
+}
+
+# Works on bare lists, to avoid the cost of `[` and `[<-` for data frames.
+# `cols` must be a list of vectors with as many rows as `data`.
+insert_columns <- function(data, cols, pos, .name_repair, call = caller_env()) {
+  xo <- unclass(data)
+
+  out <- c(xo[seq_len(pos)], unclass(cols), xo[seq2(pos + 1L, length(xo))])
+  out <- set_repaired_names(out, repair_hint = TRUE, .name_repair, call = call)
+  attr(out, "row.names") <- .set_row_names(fast_nrow(data))
+  vectbl_restore(out, data)
 }
 
 
