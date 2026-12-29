@@ -1,60 +1,134 @@
+#include <Rversion.h>
 #include "tibble.h"
+
+// Copies the elements but not the attributes.
+static SEXP copy_list(SEXP x) {
+#if R_VERSION < R_Version(4, 0, 0)
+  // Without reference counting, the elements must be marked as shared.
+  // R does this for us, at the price of a different order of the attributes.
+  return Rf_shallow_duplicate(x);
+#else
+  R_xlen_t n = Rf_xlength(x);
+  SEXP out = PROTECT(Rf_allocVector(VECSXP, n));
+
+  for (R_xlen_t i = 0; i < n; ++i) {
+    SET_VECTOR_ELT(out, i, VECTOR_ELT(x, i));
+  }
+
+  UNPROTECT(1);
+  return out;
+#endif
+}
+
+static SEXP make_rownames(SEXP nrow) {
+  if (TYPEOF(nrow) == REALSXP) {
+    // Data frames don't support long columns, the number of rows is unknown.
+    SEXP out = Rf_allocVector(INTSXP, 2);
+    INTEGER(out)[0] = NA_INTEGER;
+    INTEGER(out)[1] = NA_INTEGER;
+    return out;
+  }
+
+  int size = INTEGER(nrow)[0];
+  if (size == 0) {
+    return Rf_allocVector(INTSXP, 0);
+  }
+  return tibble_make_rownames(size);
+}
 
 // Performs the work of `new_tibble()` after argument checking.
 //
-// x: a bare list, all its attributes except the row names are kept
-// nrow: an integer
+// x: a bare list, its attributes are kept except for the row names
+// nrow: a nonnegative integer, or a double if it doesn't fit
 // class_: the full class, including "data.frame"
 // attrs: a pairlist of attributes to add or replace, or NULL.
 //   Attributes with an empty name are ignored, `NULL` removes an attribute.
 //   The values are never evaluated, some packages store calls here.
+//
+// The order of the attributes affects hashes.
+// It is the same as with `vctrs::new_data_frame()`,
+// with the attributes `n` and `x` after the class.
 SEXP tibble_new_tibble(SEXP x, SEXP nrow, SEXP class_, SEXP attrs) {
   if (TYPEOF(x) != VECSXP) {
     Rf_error("Internal: tibble_new_tibble: `x` must be a list.");
   }
-  if (TYPEOF(nrow) != INTSXP || Rf_xlength(nrow) != 1) {
-    Rf_error("Internal: tibble_new_tibble: `nrow` must be an integer.");
+  if (!Rf_isNumeric(nrow) || Rf_xlength(nrow) != 1) {
+    Rf_error("Internal: tibble_new_tibble: `nrow` must be a number.");
   }
 
-  R_xlen_t n = Rf_xlength(x);
-  // Faster than copying the elements here
-  SEXP out = PROTECT(Rf_shallow_duplicate(x));
+  SEXP syms_n = Rf_install("n");
+  SEXP syms_x = Rf_install("x");
 
-  // The order of the attributes matters for hashing: row names come first,
-  // names and class come last, as with `vctrs::new_data_frame()`.
-  Rf_setAttrib(out, R_NamesSymbol, R_NilValue);
-  Rf_setAttrib(out, R_RowNamesSymbol, R_NilValue);
+  SEXP names = PROTECT(Rf_getAttrib(x, R_NamesSymbol));
+  SEXP attr_n = PROTECT(Rf_getAttrib(x, syms_n));
+  SEXP attr_x = PROTECT(Rf_getAttrib(x, syms_x));
+  SEXP dim = PROTECT(Rf_getAttrib(x, R_DimSymbol));
+  SEXP row_names = PROTECT(make_rownames(nrow));
 
-  SEXP row_names;
-  if (INTEGER(nrow)[0] == 0) {
-    row_names = PROTECT(Rf_allocVector(INTSXP, 0));
-  } else {
-    row_names = PROTECT(tibble_make_rownames(INTEGER(nrow)[0]));
-  }
+  SEXP out = PROTECT(copy_list(x));
+
+#if R_VERSION < R_Version(4, 6, 0)
+  // Reserves the first position
   Rf_setAttrib(out, R_RowNamesSymbol, row_names);
+#endif
 
-  for (SEXP node = attrs; node != R_NilValue; node = CDR(node)) {
-    SEXP tag = TAG(node);
-    if (tag == R_NilValue || tag == R_RowNamesSymbol) {
-      continue;
-    }
-    if (tag == R_NamesSymbol && n == 0) {
-      continue;
-    }
-    Rf_setAttrib(out, tag, CAR(node));
-  }
-
-  // `names(x)` is only used if the attributes don't override it
-  if (Rf_getAttrib(out, R_NamesSymbol) == R_NilValue) {
-    SEXP names = PROTECT(
-      n == 0 ? Rf_allocVector(STRSXP, 0) : Rf_getAttrib(x, R_NamesSymbol)
-    );
-    Rf_setAttrib(out, R_NamesSymbol, names);
+  // Not included in "most attributes", like the names
+  if (dim != R_NilValue) {
+    Rf_setAttrib(out, R_DimSymbol, dim);
+    SEXP dimnames = PROTECT(Rf_getAttrib(x, R_DimNamesSymbol));
+    Rf_setAttrib(out, R_DimNamesSymbol, dimnames);
     UNPROTECT(1);
   }
 
-  Rf_setAttrib(out, R_ClassSymbol, class_);
+  // Also copies the S4 bit and the row names
+  Rf_copyMostAttrib(x, out);
+  if (Rf_isS4(out)) {
+    out = Rf_asS4(out, FALSE, 0);
+  }
+  UNPROTECT(1);
+  PROTECT(out);
 
-  UNPROTECT(2);
+#if R_VERSION < R_Version(4, 6, 0)
+  Rf_setAttrib(out, R_RowNamesSymbol, row_names);
+#else
+  Rf_setAttrib(out, R_RowNamesSymbol, R_NilValue);
+#endif
+  Rf_setAttrib(out, syms_n, R_NilValue);
+  Rf_setAttrib(out, syms_x, R_NilValue);
+
+  for (SEXP node = attrs; node != R_NilValue; node = CDR(node)) {
+    SEXP tag = TAG(node);
+    SEXP value = CAR(node);
+
+    if (tag == R_NilValue || tag == R_RowNamesSymbol) {
+      continue;
+    } else if (tag == R_NamesSymbol) {
+      names = value;
+    } else if (tag == syms_n) {
+      attr_n = value;
+    } else if (tag == syms_x) {
+      attr_x = value;
+    } else if (tag == R_ClassSymbol && value != R_NilValue) {
+      // Only possible by splicing
+      Rf_error("formal argument \"class\" matched by multiple actual arguments"
+      );
+    } else {
+      Rf_setAttrib(out, tag, value);
+    }
+  }
+
+  if (Rf_xlength(x) == 0) {
+    names = Rf_allocVector(STRSXP, 0);
+  }
+  PROTECT(names);
+  Rf_setAttrib(out, R_NamesSymbol, names);
+#if R_VERSION >= R_Version(4, 6, 0)
+  Rf_setAttrib(out, R_RowNamesSymbol, row_names);
+#endif
+  Rf_setAttrib(out, R_ClassSymbol, class_);
+  Rf_setAttrib(out, syms_n, attr_n);
+  Rf_setAttrib(out, syms_x, attr_x);
+
+  UNPROTECT(7);
   return out;
 }

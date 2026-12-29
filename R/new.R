@@ -69,12 +69,14 @@ new_tibble <- function(x, ..., nrow = NULL, class = NULL, subclass = NULL) {
 
   #' `x` must have names (or be empty),
   #' but the names are not checked for correctness.
-  has_names <- if ("names" %in% names(attrs)) {
-    !is.null(attrs[["names"]])
+  if (!is.null(attrs) && "names" %in% names(attrs)) {
+    # The last one wins
+    names <- attrs[[max(which(names(attrs) == "names"))]]
   } else {
-    !is.null(names(x))
+    # `names()` also returns the dimnames of a one-dimensional list
+    names <- attributes(x)[["names"]]
   }
-  if (length(x) > 0 && !has_names) {
+  if (length(x) > 0 && is.null(names)) {
     abort_names_must_be_non_null()
   }
 
@@ -88,7 +90,11 @@ new_tibble <- function(x, ..., nrow = NULL, class = NULL, subclass = NULL) {
     nrow <- if (length(x) == 0) 0L else vec_size(.subset2(x, 1L))
   }
 
-  .Call(`tibble_new_tibble`, x, nrow, class, attrs)
+  if (!is.character(class)) {
+    abort("`class` must be NULL or a character vector", call = NULL)
+  }
+
+  .Call(`tibble_new_tibble`, x, nrow, as.vector(class), attrs)
 }
 
 #' @description
@@ -144,7 +150,6 @@ validate_nrow <- function(names, lengths, nrow) {
 }
 
 tibble_class <- c("tbl_df", "tbl", "data.frame")
-tibble_class_no_data_frame <- c("tbl_df", "tbl")
 
 # Errors ------------------------------------------------------------------
 
