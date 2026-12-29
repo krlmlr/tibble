@@ -6,16 +6,10 @@ tbl_subset_matrix <- function(x, j, j_arg, call = caller_env()) {
     return(unspecified())
   }
 
-  xo <- unclass(x)
-  values <- vector("list", length(col_idx))
-  for (k in seq_along(col_idx)) {
-    j <- col_idx[[k]]
-    values[[k]] <- vec_slice(xo[[j]], cells[[j]])
-  }
+  # No dispatch, the `[` method of a subclass may return other columns
+  values <- map2(.subset(x, col_idx), cells[col_idx], vec_slice)
 
-  names(values) <- names(x)[col_idx]
-
-  # Also checks conformity of vectors, the names are used in the error message:
+  # Also checks conformity of vectors:
   unname(vec_c(!!!values, .name_spec = ~.x))
 }
 
