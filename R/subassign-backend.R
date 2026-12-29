@@ -107,6 +107,51 @@ tbl_subassign <- function(
   vectbl_restore(xo, x)
 }
 
+# Shortcut for `tbl_subassign()`: replaces, adds or removes one column by name.
+# The caller must check `value` with `is_simple_column()`.
+tbl_set_col <- function(x, name, value) {
+  nrow <- fast_nrow(x)
+  xo <- unclass(x)
+
+  # Only bare vectors can have the wrong size here
+  if (nrow != 1L && length(value) == 1L && is_bare_vector(value)) {
+    value <- rep_len(value, nrow)
+  }
+
+  j <- match(name, names(xo))
+  if (!is.na(j)) {
+    xo[[j]] <- value
+  } else if (!is.null(value)) {
+    j <- length(xo) + 1L
+    xo[[j]] <- value
+    names(xo)[[j]] <- name
+  }
+
+  # Can be destroyed by changing the length
+  attr(xo, "row.names") <- .set_row_names(nrow)
+  vectbl_restore(xo, x)
+}
+
+is_simple_name <- function(x) {
+  is.character(x) && length(x) == 1L && is.null(attributes(x)) && !is.na(x)
+}
+
+# Is this `NULL` or a vector that can be assigned as is or after recycling?
+# The first checks avoid the cost of calling vctrs for the simplest vectors.
+is_simple_column <- function(x, nrow) {
+  if (is.null(x)) {
+    TRUE
+  } else if (is_bare_vector(x)) {
+    length(x) == nrow || length(x) == 1L
+  } else {
+    vec_is(x) && vec_size(x) == nrow
+  }
+}
+
+is_bare_vector <- function(x) {
+  is.atomic(x) && is.null(attributes(x))
+}
+
 vectbl_recycle_rhs_rows <- function(value, nrow, i_arg, value_arg, call) {
   if (length(value) > 0L) {
     withCallingHandlers(

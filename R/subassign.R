@@ -1,6 +1,10 @@
 #' @rdname subsetting
 #' @export
 `$<-.tbl_df` <- function(x, name, value) {
+  if (is_simple_column(value, fast_nrow(x))) {
+    return(tbl_set_col(x, as_string(name), value))
+  }
+
   tbl_subassign(
     x,
     i = NULL,
@@ -40,6 +44,12 @@
 
   if (is.object(j)) {
     j <- vectbl_as_col_subscript2(j, j_arg, assign = TRUE)
+  }
+
+  if (
+    is.null(i) && is_simple_name(j) && is_simple_column(value, fast_nrow(x))
+  ) {
+    return(tbl_set_col(x, j, value))
   }
 
   # Side effect: check scalar
