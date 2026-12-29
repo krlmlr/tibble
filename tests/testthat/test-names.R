@@ -77,6 +77,32 @@ test_that("as_tibble() removes attributes from names", {
   )
 })
 
+test_that("add_column() calls the `names<-` method of a subclass", {
+  calls <- 0
+  # Methods in the global environment are found from everywhere
+  rlang::local_bindings(
+    `names<-.tibble_test_names` = function(x, value) {
+      calls <<- calls + 1
+      attr(x, "assigned") <- value
+      NextMethod()
+    },
+    .env = globalenv()
+  )
+
+  df <- structure(
+    list(a = 1:2),
+    class = c("tibble_test_names", "data.frame"),
+    row.names = 1:2
+  )
+  out <- set_repaired_names(df, repair_hint = FALSE)
+  expect_identical(attr(out, "assigned"), "a")
+
+  calls <- 0
+  out <- add_column(df, b = 3:4)
+  expect_gt(calls, 0)
+  expect_named(out, c("a", "b"))
+})
+
 test_that("repaired_names() returns valid names unchanged", {
   expect_identical(
     repaired_names(character(), repair_hint = FALSE),

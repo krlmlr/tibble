@@ -36,9 +36,11 @@ set_repaired_names <- function(
   call = caller_env()
 ) {
   # `set_names()` adds names to empty objects that lack them,
-  # and removes attributes from the names
+  # removes attributes from the names, and calls the methods of classed objects
   if (
-    length(x) > 0 &&
+    typeof(x) == "list" &&
+      !is.object(x) &&
+      length(x) > 0 &&
       is.null(attributes(names2(x))) &&
       needs_no_repair(names2(x), .name_repair)
   ) {
