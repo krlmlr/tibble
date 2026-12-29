@@ -70,22 +70,59 @@ as.data.frame.tbl_df <- function(x, row.names = NULL, optional = FALSE, ...) {
   # Update a bare list to avoid the cost of `[<-.tbl_df`
   xo <- unclass(x)
 
+  if (isS4(x) || is.null(names(xo))) {
+    return(tbl_as_data_frame_slow(x))
+  }
+
   for (j in seq_along(xo)) {
     col <- .subset2(xo, j)
+
     # Without attributes there are no names to remove
-    if (!is.null(attributes(col)) && !is_bare_list(col)) {
-      xo[[j]] <- vectbl_set_names(col, NULL)
+    is_done <- is.null(attributes(col)) &&
+      is.atomic(col) &&
+      !is.null(col) &&
+      length(col) == nrow
+
+    if (!is_done && !is_bare_list(col)) {
+      col <- vectbl_set_names(col, NULL)
+
+      # `is.atomic()` avoids the cost of `vec_is()`
+      is_vector <- !is.null(col) && (is.atomic(col) || vec_is(col))
+      if (!is_vector || vec_size(col) != nrow) {
+        return(tbl_as_data_frame_slow(x))
+      }
+
+      xo[[j]] <- col
     }
   }
 
-  attr(xo, "row.names") <- .set_row_names(nrow)
+  # Not `.set_row_names()`, which isn't compact for zero rows
+  attr(xo, "row.names") <- c(NA_integer_, -nrow)
   class(xo) <- "data.frame"
   xo
 }
 
+# For S4 objects and for invalid tibbles.
+# `new_tibble()` doesn't check the columns,
+# `[<-.tbl_df` recycles or removes the offending ones, or throws an error.
+tbl_as_data_frame_slow <- function(x) {
+  class(x) <- tibble_class
+  unname <- which(!map_lgl(x, is_bare_list))
+  x[unname] <- map(.subset(x, unname), vectbl_set_names, NULL)
+  class(x) <- "data.frame"
+  x
+}
+
 #' @export
 `names<-.tbl_df` <- function(x, value) {
-  if (is.character(value) && length(value) == length(x) && !anyNA(value)) {
+  # Valid names don't need the checks below.
+  # Classed values do, `length()` and `anyNA()` might dispatch.
+  if (
+    is.character(value) &&
+      !is.object(value) &&
+      length(value) == length(x) &&
+      !anyNA(value)
+  ) {
     attr(x, "names") <- as.character(value)
     return(x)
   }
