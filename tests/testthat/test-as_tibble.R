@@ -859,3 +859,25 @@ test_that("as_tibble.data.frame coerces extended data.frames first", {
     .package = "base"
   )
 })
+
+test_that("as_tibble() doesn't call the length() method of columns", {
+  length_fails <- function(x) stop("length fails")
+  length_huge <- function(x) 2^33
+  length_recursive <- function(x) nrow(as_tibble(list(v = x)))
+  vctrs::s3_register("base::length", "tibble_length_fails", length_fails)
+  vctrs::s3_register("base::length", "tibble_length_huge", length_huge)
+  vctrs::s3_register(
+    "base::length",
+    "tibble_length_recursive",
+    length_recursive
+  )
+  classes <- paste0("tibble_length_", c("fails", "huge", "recursive"))
+
+  for (class in classes) {
+    x <- structure(1:2, class = class)
+    out <- as_tibble(list(a = x, b = 1))
+    expect_identical(unclass(out$a), unclass(x))
+    expect_identical(out$b, c(1, 1))
+    expect_identical(attr(out, "row.names"), 1:2)
+  }
+})

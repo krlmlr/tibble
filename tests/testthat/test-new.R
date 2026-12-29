@@ -383,7 +383,10 @@ test_that("col_lengths() returns the size of each column", {
 
 test_that("col_lengths() supports classed lists and arrays", {
   expect_identical(col_lengths(tibble(a = 1:2, b = 3:4)), c(a = 2L, b = 2L))
-  expect_identical(col_lengths(vctrs::list_of(a = 1:2, b = 1L)), c(a = 2L, b = 1L))
+  expect_identical(
+    col_lengths(vctrs::list_of(a = 1:2, b = 1L)),
+    c(a = 2L, b = 1L)
+  )
   expect_identical(
     col_lengths(structure(list(a = 1:2), class = c("foo", "list"))),
     c(a = 2L)
@@ -407,4 +410,23 @@ test_that("col_lengths() fails for scalars and long vectors", {
   skip_if(.Machine$sizeof.pointer < 8)
   expect_error(col_lengths(list(a = 1:2^31)))
   expect_error(col_lengths(list(a = 1:(2^32 + 1))))
+})
+
+test_that("validate_tibble() doesn't call the length() method of columns", {
+  length_fails <- function(x) stop("length fails")
+  length_huge <- function(x) 2^33
+  length_recursive <- function(x) nrow(as_tibble(list(v = x)))
+  vctrs::s3_register("base::length", "tibble_length_fails", length_fails)
+  vctrs::s3_register("base::length", "tibble_length_huge", length_huge)
+  vctrs::s3_register(
+    "base::length",
+    "tibble_length_recursive",
+    length_recursive
+  )
+  classes <- paste0("tibble_length_", c("fails", "huge", "recursive"))
+
+  for (class in classes) {
+    x <- new_tibble(list(a = structure(1:2, class = class)), nrow = 2)
+    expect_silent(validate_tibble(x))
+  }
 })

@@ -137,12 +137,20 @@ col_lengths <- function(x) {
   # `map_int()` also dispatches on `as.list()`
   cols <- if (is.object(x)) as.list(x) else x
 
-  if (!is_plain_list(cols) || !list_sizes_works(cols)) {
-    # Raises the error for elements that aren't vectors
+  if (!is_plain_list(cols) || list_any_long(cols)) {
     return(map_int(x, vec_size))
   }
 
-  sizes <- vctrs::list_sizes(cols)
+  # Checking with `list_all_vectors()` first is too slow for columns with a class
+  sizes <- tryCatch(
+    vctrs::list_sizes(cols),
+    vctrs_error_scalar_type = function(cnd) NULL
+  )
+  if (is.null(sizes)) {
+    # Raises the error with the original message and call
+    return(map_int(x, vec_size))
+  }
+
   names(sizes) <- names(x)
   sizes
 }
