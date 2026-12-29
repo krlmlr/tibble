@@ -35,6 +35,7 @@ set_repaired_names <- function(
   quiet = FALSE,
   call = caller_env()
 ) {
+  # Empty objects may lack names, `set_names()` adds them
   if (length(x) > 0 && needs_no_repair(names2(x), .name_repair)) {
     return(x)
   }
@@ -81,29 +82,24 @@ repaired_names <- function(
   )
 }
 
-# Shortcut for `"check_unique"`, the default.
-# `FALSE` means that `vec_as_names()` must decide:
-# it also raises all errors, and matches the names more accurately,
-# here every name that starts with two dots is suspicious.
+# Shortcut for `"check_unique"`, the default, avoids regular expressions and condition handlers.
+# `FALSE` means that `vec_as_names()` must decide and raise the errors and warnings,
+# the check for two leading dots is deliberately too strict.
+# Like `vec_as_names()`, this uses only the first element of `.name_repair`,
+# therefore a vector with all choices works here too.
+# `name` comes first to keep the order in which the arguments are evaluated.
 needs_no_repair <- function(name, .name_repair) {
-  is.character(.name_repair) &&
-    (identical(.name_repair, "check_unique") ||
-      identical(.name_repair, name_repair_choices)) &&
-    is.character(name) &&
+  is.character(name) &&
+    is.character(.name_repair) &&
+    length(.name_repair) > 0 &&
+    identical(.subset2(.name_repair, 1L), "check_unique") &&
     !anyNA(name) &&
     all(nzchar(name)) &&
     !any(startsWith(name, "..")) &&
+    # Invalid strings trigger a warning
+    all(validEnc(name)) &&
     !anyDuplicated.default(name)
 }
-
-name_repair_choices <- c(
-  "check_unique",
-  "unique",
-  "universal",
-  "minimal",
-  "unique_quiet",
-  "universal_quiet"
-)
 
 # Errors ------------------------------------------------------------------
 
