@@ -6,7 +6,7 @@ static SEXP copy_list(SEXP x) {
 #if R_VERSION < R_Version(4, 0, 0)
   // Without reference counting, the elements must be marked as shared.
   // This is a side effect of the copy, which is not used otherwise.
-  // The function for marking is not available before R 3.6.0.
+  // `MARK_NOT_MUTABLE()` is a function only since R 3.6.0, and not usable in every version before.
   Rf_shallow_duplicate(x);
 #endif
 
