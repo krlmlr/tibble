@@ -187,10 +187,24 @@ tibble_row <- function(
     "universal_quiet"
   )
 ) {
-  xs <- quos(...)
+  # `quos()` is faster, but doesn't return columns named like its own arguments
+  if (any(names(substitute(list(...))) %in% enquos_args)) {
+    xs <- enquos(...)
+  } else {
+    xs <- quos(...)
+  }
 
   tibble_quos(xs, .rows = 1, .name_repair = .name_repair, single_row = TRUE)
 }
+
+enquos_args <- c(
+  ".named",
+  ".ignore_empty",
+  ".ignore_null",
+  ".unquote_names",
+  ".homonyms",
+  ".check_assign"
+)
 
 #' Test if the object is a tibble
 #'
@@ -280,7 +294,7 @@ tibble_quos <- function(
           }
 
           first_size <- current_size
-        } else if (current_size != first_size) {
+        } else {
           res <- vectbl_recycle_rows(
             res,
             first_size,

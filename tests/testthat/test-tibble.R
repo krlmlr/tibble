@@ -112,6 +112,52 @@ test_that(".data pronoun", {
   expect_identical(tibble(a = 1, b = .data$a), tibble(a = 1, b = 1))
 })
 
+test_that("tibble() recycles earlier columns when a longer column follows", {
+  df <- data.frame(u = 1, v = 2)
+
+  expect_identical(
+    tibble(df, n = NULL, a = 1:3, b = u + a, c = .data$v),
+    tibble(u = c(1, 1, 1), v = 2, a = 1:3, b = u + a, c = v)
+  )
+  expect_identical(
+    tibble(q = df, a = 1:2, b = q$u),
+    tibble(q = data.frame(u = c(1, 1), v = 2), a = 1:2, b = c(1, 1))
+  )
+  expect_identical(df, data.frame(u = 1, v = 2))
+})
+
+test_that("a column can be redefined in tibble()", {
+  expect_identical(
+    tibble(a = 1, a = a + 1, b = a, .name_repair = "minimal"),
+    new_tibble(list(a = 1, a = 2, b = 2), nrow = 1)
+  )
+  # `NULL` doesn't replace an existing column
+  expect_identical(tibble(a = 1, a = NULL, b = a), tibble(a = 1, b = 1))
+})
+
+test_that("data frames with an explicit empty name are spliced", {
+  df <- data.frame(u = 1:2, v = 3:4)
+  expect_identical(
+    tibble(!!!set_names(list(df, quote(u + v)), c("", "w"))),
+    tibble(u = 1:2, v = 3:4, w = c(4L, 6L))
+  )
+  expect_identical(
+    tibble(!!!set_names(list(quote(1:2), 3:4), c("", "w"))),
+    tibble(`1:2` = 1:2, w = 3:4)
+  )
+})
+
+test_that("tibble() names or locates the column in errors", {
+  expect_tibble_abort(
+    tibble(1:2, 1:3),
+    abort_incompatible_size(2, 2, 3, "Existing data")
+  )
+  expect_tibble_abort(
+    tibble(a = 1:2, b = structure(list(), class = "foo")),
+    abort_column_scalar_type("b", 2, "a <foo> object")
+  )
+})
+
 # Validation --------------------------------------------------------------
 
 test_that("NULL isn't a valid column", {
@@ -243,6 +289,44 @@ test_that("returns a single row (#416)", {
     tibble_row(trees[2:3, ]),
     abort_tibble_row_size_one(1, "", 2)
   )
+})
+
+test_that("tibble_row() captures forwarded arguments", {
+  x <- 1
+  wrapper <- function(...) {
+    x <- "wrapper"
+    tibble_row(...)
+  }
+  embrace <- function(arg, ...) {
+    x <- "embrace"
+    wrapper({{ arg }}, y = {{ arg }}, ...)
+  }
+
+  expect_identical(wrapper(x, y = x + 1), tibble(x = 1, y = 2))
+  expect_identical(
+    wrapper(!!!list(a = 1, b = quote(a + x))),
+    tibble(a = 1, b = 2)
+  )
+  expect_identical(wrapper("a" := x, b = !!quo(a)), tibble(a = 1, b = 1))
+  expect_identical(wrapper(a = x, ), tibble(a = 1))
+  expect_error(wrapper(a = x, , b = 2))
+  expect_identical(embrace(x, z = y), tibble(x = 1, y = 1, z = 1))
+})
+
+test_that("tibble_row() supports columns named like the arguments of quos()", {
+  expect_identical(
+    names(tibble_row(
+      .named = TRUE,
+      .ignore_empty = "all",
+      .unquote_names = FALSE,
+      .check_assign = TRUE,
+      x = 1
+    )),
+    c(".named", ".ignore_empty", ".unquote_names", ".check_assign", "x")
+  )
+
+  wrapper <- function(...) tibble_row(...)
+  expect_identical(names(wrapper(.named = TRUE, x = 2)), c(".named", "x"))
 })
 
 # is_tibble ---------------------------------------------------------------
