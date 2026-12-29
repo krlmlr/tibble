@@ -90,7 +90,9 @@ NULL
   # Shortcut for `x[["name"]]` and `x[[1]]`.
   # `nargs()` also counts empty arguments, `x[["name", ]]` remains an error.
   if (nargs() == 2L && !missing(i)) {
-    if (is_simple_name(i) || is_simple_location(i, length(x))) {
+    if (
+      (is_bare_vector(i) && is_string(i)) || is_simple_location(i, length(x))
+    ) {
       return(.subset2(x, i))
     }
   }
