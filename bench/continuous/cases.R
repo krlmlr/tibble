@@ -902,12 +902,13 @@ compile <- function(body, args = NULL) {
 # In a new process, an allocation gets memory that the system still has to provide,
 # and that takes longer than the allocation itself.
 use_heap <- function() {
-  # Large vectors, 600 MB in total, and small ones
+  # Large vectors, 600 MB in total, and small ones, which R keeps in pages of its own.
+  # Each loop triggers about ten collections, see `gcinfo()`, and both together take less than a second.
   for (i in 1:20000) {
     numeric(4000)
   }
-  for (i in 1:3e6) {
-    i + 0.5
+  for (i in 1:5e5) {
+    numeric(1)
   }
   invisible(gc())
 }
@@ -944,8 +945,10 @@ prepare_case <- function(name, side, target, reps = NULL) {
     reps <- as.integer(ceiling(reps * min(50, 1.1 * target / max(t, 1e-6))))
   }
   # On a busy machine, one batch can take several times longer than the next.
-  t <- min(t, time_batch(f, reps), time_batch(f, reps))
-  as.integer(ceiling(reps * max(1, target / max(t, 1e-6))))
+  # A coarse clock can also measure nothing, or much too little.
+  t <- c(t, time_batch(f, reps), time_batch(f, reps))
+  factor <- target / min(t[t > 0])
+  as.integer(ceiling(reps * min(10, max(1, factor))))
 }
 prepared <- NULL
 

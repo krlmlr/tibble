@@ -49,11 +49,14 @@ file.copy(
   src,
   recursive = TRUE
 )
-unlink(list.files(
-  file.path(src, "src"),
-  "[.](o|so|dll|gcda|gcno)$",
-  full.names = TRUE
-))
+unlink(
+  list.files(
+    file.path(src, "src"),
+    "[.](o|so|dll|gcda|gcno)$",
+    full.names = TRUE
+  ),
+  expand = FALSE
+)
 coverage <- covr::package_coverage(
   src,
   type = "none",
