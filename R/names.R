@@ -35,6 +35,10 @@ set_repaired_names <- function(
   quiet = FALSE,
   call = caller_env()
 ) {
+  if (length(x) > 0 && needs_no_repair(names2(x), .name_repair)) {
+    return(x)
+  }
+
   names <- repaired_names(
     names2(x),
     repair_hint,
@@ -60,6 +64,10 @@ repaired_names <- function(
   details = NULL,
   call = caller_env()
 ) {
+  if (needs_no_repair(name, .name_repair)) {
+    return(name)
+  }
+
   subclass_name_repair_errors(
     name = name,
     details = details,
@@ -72,6 +80,30 @@ repaired_names <- function(
     call = call
   )
 }
+
+# Shortcut for `"check_unique"`, the default.
+# `FALSE` means that `vec_as_names()` must decide:
+# it also raises all errors, and matches the names more accurately,
+# here every name that starts with two dots is suspicious.
+needs_no_repair <- function(name, .name_repair) {
+  is.character(.name_repair) &&
+    (identical(.name_repair, "check_unique") ||
+      identical(.name_repair, name_repair_choices)) &&
+    is.character(name) &&
+    !anyNA(name) &&
+    all(nzchar(name)) &&
+    !any(startsWith(name, "..")) &&
+    !anyDuplicated.default(name)
+}
+
+name_repair_choices <- c(
+  "check_unique",
+  "unique",
+  "universal",
+  "minimal",
+  "unique_quiet",
+  "universal_quiet"
+)
 
 # Errors ------------------------------------------------------------------
 
