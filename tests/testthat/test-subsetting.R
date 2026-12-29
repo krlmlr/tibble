@@ -795,6 +795,223 @@ test_that("$<- recycles only values of length one", {
   })
 })
 
+test_that("$<- and [[<- accept all vector types as a column", {
+  values <- list(
+    raw = as.raw(1:3),
+    complex = c(1i, 2i, NA),
+    named = c(x = 1, y = 2, z = 3),
+    factor = factor(c("a", NA, "b")),
+    lt = as.POSIXlt("2020-01-01", tz = "UTC") + 0:2,
+    list = list(1, NULL, "a"),
+    df = data.frame(x = 1:3),
+    matrix = matrix(1:6, nrow = 3),
+    rcrd = vctrs::new_rcrd(list(x = 1:3))
+  )
+
+  for (value in values) {
+    expected <- new_tibble(list(a = 1:3, b = value), nrow = 3)
+
+    df <- tibble(a = 1:3)
+    df$b <- value
+    expect_identical(df, expected)
+
+    df <- tibble(a = 1:3, b = 1:3)
+    df[["b"]] <- value
+    expect_identical(df, expected)
+  }
+})
+
+test_that("$<- and [[<- recycle values of size one of all types", {
+  values <- list(
+    raw = as.raw(1),
+    complex = 1i,
+    na = NA_character_,
+    named = c(x = 1),
+    s4 = asS4(1),
+    factor = factor("a"),
+    list = list(1:2),
+    df = data.frame(x = 1),
+    matrix = matrix(1:2, nrow = 1)
+  )
+
+  for (value in values) {
+    for (n in c(0L, 1L, 3L)) {
+      expected <- vctrs::vec_recycle(value, n)
+
+      df <- tibble(a = seq_len(n))
+      df$b <- value
+      df[["a"]] <- value
+      expect_identical(.subset2(df, "a"), expected)
+      expect_identical(.subset2(df, "b"), expected)
+      expect_identical(nrow(df), n)
+    }
+  }
+})
+
+test_that("$<- and [[<- reject values of the wrong type or size", {
+  for (value in list(mean, quote(a + b), quote(a), expression(1, 2, 3))) {
+    df <- tibble(a = 1:3)
+    expect_error(df$a <- value, "Assigned data `value` must be a vector")
+    expect_error(df[["b"]] <- value, "Assigned data `value` must be a vector")
+    expect_identical(df, tibble(a = 1:3))
+  }
+
+  for (value in list(1:2, integer(), list(1, 2), data.frame(x = 1:2))) {
+    df <- tibble(a = 1:3)
+    expect_error(
+      df$a <- value,
+      "Assigned data `value` must be compatible with existing data",
+      class = "tibble_error_assign_incompatible_size"
+    )
+    expect_error(
+      df[["b"]] <- value,
+      "Assigned data `value` must be compatible with existing data",
+      class = "tibble_error_assign_incompatible_size"
+    )
+    expect_identical(df, tibble(a = 1:3))
+  }
+
+  df <- tibble(a = 1)
+  expect_error(
+    df$a <- integer(),
+    class = "tibble_error_assign_incompatible_size"
+  )
+})
+
+test_that("$<- and [[<- use the first match for duplicate names", {
+  df <- tibble(a = 1, b = 2, a = 3, .name_repair = "minimal")
+
+  updated <- df
+  updated$a <- 4
+  expect_identical(
+    updated,
+    tibble(a = 4, b = 2, a = 3, .name_repair = "minimal")
+  )
+
+  removed <- df
+  removed[["a"]] <- NULL
+  expect_identical(removed, tibble(b = 2, a = 3))
+})
+
+test_that("$<- and [[<- support empty, missing and non-ASCII names", {
+  df <- new_tibble(rlang::set_names(list(1, 2), c("", NA)), nrow = 1)
+
+  df[[""]] <- 3
+  expect_identical(unclass(df)[[1]], 3)
+
+  # Not the same as a missing name
+  df$`NA` <- 4
+  expect_identical(names(df), c("", NA, "NA"))
+
+  expect_error(
+    df[[NA_character_]] <- 5,
+    class = "vctrs_error_subscript_type"
+  )
+  expect_error(`$<-.tbl_df`(df, NA_character_, 5), "string")
+
+  latin1 <- "\xe9"
+  Encoding(latin1) <- "latin1"
+  df <- new_tibble(rlang::set_names(list(1), "\u00e9"), nrow = 1)
+  df[[latin1]] <- 2
+  expect_identical(as.list(df), rlang::set_names(list(2), "\u00e9"))
+})
+
+test_that("[[<- drops the attributes of the subscript", {
+  df <- tibble(a = 1)
+  df[[c(x = "b")]] <- 2
+  df[[factor("c")]] <- 3
+  expect_identical(df, tibble(a = 1, b = 2, c = 3))
+})
+
+test_that("$<- and [[<- keep the number of rows without columns", {
+  df <- tibble(a = 1:3)
+  df$a <- NULL
+  expect_identical(df, tibble(.rows = 3))
+  df$b <- NULL
+  expect_identical(df, tibble(.rows = 3))
+  df[["b"]] <- 1
+  expect_identical(df, tibble(b = c(1, 1, 1)))
+})
+
+test_that("$<- and [[<- keep the attributes and their order", {
+  df <- new_tibble(
+    list(a = 1:3, b = 1:3),
+    nrow = 3,
+    foo = "bar",
+    class = "sub"
+  )
+  others <- function(x) {
+    attributes(x)[setdiff(names(attributes(x)), c("names", "row.names"))]
+  }
+
+  updated <- df
+  updated$a <- 3:1
+  expect_identical(attributes(updated), attributes(df))
+  expect_identical(names(attributes(updated)), names(attributes(df)))
+
+  added <- df
+  added$c <- 3:1
+  removed <- df
+  removed[["b"]] <- NULL
+  unchanged <- df
+  unchanged[["c"]] <- NULL
+
+  for (x in list(added, removed, unchanged)) {
+    # Other attributes come last, this matters for hashes
+    expect_identical(names(attributes(x))[1:2], c("names", "row.names"))
+    expect_identical(names(others(x)), names(others(df)))
+    expect_identical(others(x), others(df))
+  }
+})
+
+test_that("$<- and [[<- don't modify their inputs", {
+  df <- tibble(a = c(1, 2, 3), b = 4)
+  value <- c(5, 6, 7)
+
+  x <- df
+  x$a <- value
+  x[["c"]] <- value
+  x$b <- NULL
+  x$a[1] <- 0
+  x[["c"]][2] <- 0
+
+  expect_identical(df, tibble(a = c(1, 2, 3), b = 4))
+  expect_identical(value, c(5, 6, 7))
+  expect_identical(x, tibble(a = c(0, 6, 7), c = c(5, 0, 7)))
+})
+
+test_that("$<- and [[<- use the number of rows of a corrupt tibble", {
+  df <- structure(
+    list(a = 1:3),
+    row.names = 1:2,
+    class = c("tbl_df", "tbl", "data.frame")
+  )
+
+  df$b <- 1
+  df[["c"]] <- 1:2
+  expect_identical(.subset2(df, "b"), c(1, 1))
+  expect_identical(.subset2(df, "c"), 1:2)
+  expect_error(
+    df$a <- 1:3,
+    class = "tibble_error_assign_incompatible_size"
+  )
+})
+
+test_that("$<- and [[<- evaluate the data before the value", {
+  log <- character()
+  record <- function(what, x) {
+    log <<- c(log, what)
+    x
+  }
+
+  `$<-.tbl_df`(record("x", tibble(a = 1)), "a", record("value", 2))
+  expect_identical(log, c("x", "value"))
+
+  log <- character()
+  `[[<-.tbl_df`(record("x", tibble(a = 1)), "a", value = record("value", 2))
+  expect_identical(log, c("x", "value"))
+})
+
 test_that("output test", {
   skip_if_not_installed("vctrs", "0.6.5.9000")
 

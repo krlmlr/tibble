@@ -42,6 +42,7 @@ lst_quos <- function(xs) {
   # - soft-deprecate lst()
 
   col_names <- names2(xs)
+  has_duplicates <- anyDuplicated(col_names) > 0
 
   output <- vector("list", length(xs))
   names(output) <- col_names
@@ -49,18 +50,26 @@ lst_quos <- function(xs) {
   # Avoid the cost of `[[.quosures` for each element
   xs <- unclass(xs)
 
-  env <- new.env(parent = emptyenv())
-
   # Evaluate each element in turn
   for (i in seq_along(xs)) {
-    # A new mask each time, to discard assignments made by the expressions
-    res <- eval_tidy(xs[[i]], new_data_mask_with_data(env))
+    if (quo_is_symbolic(xs[[i]])) {
+      # Each element needs its own data mask:
+      # functions, formulas, and quosures keep it and must not see later changes.
+      unique_output <- output[seq_len(i - 1L)]
+      if (has_duplicates) {
+        unique_output <- unique_output[
+          !duplicated(names(unique_output), fromLast = TRUE)
+        ]
+      }
+      res <- eval_tidy(xs[[i]], unique_output)
+    } else {
+      # The time to build a data mask grows with the number of elements,
+      # a value doesn't need one.
+      res <- quo_get_expr(xs[[i]])
+    }
+
     if (!is.null(res)) {
       output[[i]] <- res
-    }
-    if (col_names[[i]] != "") {
-      # The last element with this name wins, even if it is `NULL`
-      env[[col_names[[i]]]] <- res
     }
   }
 
