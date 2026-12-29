@@ -87,6 +87,210 @@ test_that("new_tibble() supports language objects", {
   )
 })
 
+test_that("new_tibble() doesn't evaluate language objects", {
+  tbl <- new_tibble(
+    list(a = 1),
+    n = quote(stop("n")),
+    foo = quote(stop("foo")),
+    bar = quote(sym),
+    !!!list(x = quote(stop("x")))
+  )
+
+  expect_identical(attr(tbl, "n"), quote(stop("n")))
+  expect_identical(attr(tbl, "x"), quote(stop("x")))
+  expect_identical(attr(tbl, "foo"), quote(stop("foo")))
+  expect_identical(attr(tbl, "bar"), quote(sym))
+})
+
+test_that("new_tibble() with `NULL` and duplicate attributes", {
+  x <- structure(list(a = 1), foo = 1, n = 2)
+
+  expect_named(
+    attributes(new_tibble(x, foo = NULL, n = NULL)),
+    c("names", "row.names", "class"),
+    ignore.order = TRUE
+  )
+  expect_identical(attr(new_tibble(x, foo = 3, foo = 4), "foo"), 4)
+  expect_identical(attr(new_tibble(x, n = 3, n = 4), "n"), 4)
+  expect_null(attr(new_tibble(x, foo = 3, foo = NULL), "foo"))
+  expect_identical(attr(new_tibble(x, foo = NULL, foo = 3), "foo"), 3)
+})
+
+test_that("new_tibble() ignores row names", {
+  x <- data.frame(a = 1:2, row.names = c("x", "y"))
+
+  expect_identical(.row_names_info(new_tibble(x), 0L), c(NA, -2L))
+  expect_identical(.row_names_info(new_tibble(x, nrow = 5), 0L), c(NA, -5L))
+  expect_identical(
+    .row_names_info(new_tibble(list(a = 1:2), row.names = c("x", "y")), 0L),
+    c(NA, -2L)
+  )
+  expect_identical(
+    .row_names_info(new_tibble(list(a = integer())), 0L),
+    integer()
+  )
+  expect_identical(.row_names_info(new_tibble(list(), nrow = 0), 0L), integer())
+})
+
+test_that("new_tibble() with names in `...`", {
+  x <- list(a = 1, b = 2)
+
+  expect_named(new_tibble(x, names = c("u", "v")), c("u", "v"))
+  expect_named(new_tibble(x, names = 1:2), c("1", "2"))
+  expect_named(new_tibble(x, names = NULL, names = c("u", "v")), c("u", "v"))
+  expect_named(new_tibble(x, names = c("", NA)), c("", NA))
+  expect_identical(new_tibble(list(), names = "a"), new_tibble(list()))
+
+  expect_tibble_abort(
+    new_tibble(x, names = NULL),
+    abort_names_must_be_non_null()
+  )
+  expect_tibble_abort(
+    new_tibble(x, names = c("u", "v"), names = NULL),
+    abort_names_must_be_non_null()
+  )
+  expect_error(new_tibble(x, names = c("a", "b", "c")), "names")
+})
+
+test_that("new_tibble() doesn't match attribute names partially", {
+  tbl <- new_tibble(
+    list(a = 1),
+    nam = "nam",
+    row.name = "row.name",
+    clas = "clas",
+    nro = "nro"
+  )
+
+  expect_identical(
+    attributes(tbl)[c("nam", "row.name", "clas", "nro")],
+    list(nam = "nam", row.name = "row.name", clas = "clas", nro = "nro")
+  )
+  expect_named(tbl, "a")
+  expect_identical(class(tbl), c("tbl_df", "tbl", "data.frame"))
+  expect_tibble_abort(
+    new_tibble(list(1), nam = "a"),
+    abort_names_must_be_non_null()
+  )
+})
+
+test_that("new_tibble() with lists that have dimensions", {
+  matrix <- structure(list(1, 2), dim = 1:2)
+  tbl <- new_tibble(matrix, names = c("a", "b"))
+  expect_named(tbl, c("a", "b"))
+  expect_identical(attr(tbl, "dim"), 1:2)
+
+  # `names()` returns the dimnames here
+  expect_tibble_abort(
+    new_tibble(structure(list(1, 2), dim = 2L, dimnames = list(c("a", "b")))),
+    abort_names_must_be_non_null()
+  )
+})
+
+test_that("new_tibble() with unusual classes", {
+  x <- list(a = 1)
+
+  expect_identical(
+    attr(new_tibble(x, class = c("tbl_df", "k", "data.frame", "k")), "class"),
+    c("k", "k", "tbl_df", "tbl", "data.frame")
+  )
+  expect_identical(
+    attr(new_tibble(x, class = c(name = "k")), "class"),
+    c("k", "tbl_df", "tbl", "data.frame")
+  )
+  expect_identical(new_tibble(x, class = character()), new_tibble(x))
+  expect_identical(
+    class(new_tibble(x, class = 1)),
+    c("1", "tbl_df", "tbl", "data.frame")
+  )
+  expect_error(
+    new_tibble(x, class = list("k")),
+    "`class` must be NULL or a character vector",
+    class = "rlang_error"
+  )
+
+  # Avoid splicing in `expect_error()`
+  splice_class <- function() new_tibble(x, !!!list(class = "k"))
+  expect_error(splice_class(), "matched by multiple")
+})
+
+test_that("new_tibble() with a first column that has no size", {
+  expect_error(
+    new_tibble(list(a = mean)),
+    class = "vctrs_error_scalar_type"
+  )
+  expect_error(
+    new_tibble(list(a = quote(x))),
+    class = "vctrs_error_scalar_type"
+  )
+  expect_identical(attr(new_tibble(list(a = mean), nrow = 1), "row.names"), 1L)
+  expect_identical(nrow(new_tibble(list(a = NULL, b = 1))), 0L)
+  expect_identical(nrow(new_tibble(list(a = data.frame(b = 1:3)))), 3L)
+  expect_identical(nrow(new_tibble(list(a = matrix(1:6, 3)))), 3L)
+})
+
+test_that("new_tibble() with a first column that is too long for a data frame", {
+  skip_if(getRversion() < "3.5.0")
+
+  # Compact, doesn't use memory
+  expect_warning(tbl <- new_tibble(list(a = seq_len(2^31))), NA)
+  expect_named(tbl, "a")
+  expect_identical(nrow(tbl), NA_integer_)
+})
+
+test_that("new_tibble() requires a list", {
+  expect_error(new_tibble(NULL), "must be a list")
+  expect_error(new_tibble(expression(a = 1)), "must be a list")
+  expect_error(new_tibble(pairlist(a = 1)), "must be a list")
+})
+
+test_that("new_tibble() with an S4 object", {
+  local_class <- methods::setClass(
+    "tibble_test_list",
+    contains = "list",
+    slots = list(foo = "character"),
+    where = environment()
+  )
+  x <- local_class(list(1, 2), foo = "bar")
+  names(x) <- c("a", "b")
+
+  tbl <- new_tibble(x)
+  expect_false(isS4(tbl))
+  expect_true(isS4(x))
+  expect_identical(tbl, new_tibble(list(a = 1, b = 2), foo = "bar"))
+})
+
+test_that("new_tibble() has a stable order of attributes", {
+  # Relevant for hashes
+  x <- structure(list(1), k = 1, names = "a", n = 2, l = 3)
+  tbl <- new_tibble(x, names = "b", m = 4, k = 5)
+
+  others <- setdiff(names(attributes(tbl)), "row.names")
+  expect_identical(others, c("k", "l", "m", "names", "class", "n"))
+})
+
+test_that("new_tibble() doesn't modify its input", {
+  col <- c(1, 2)
+  foo <- c(3, 4)
+  x <- structure(list(a = col), foo = foo, class = "bar")
+
+  tbl <- new_tibble(x, baz = foo)
+  tbl$a[[1]] <- 0
+  names(tbl) <- "b"
+  attr(tbl, "foo")[[1]] <- 0
+  attr(tbl, "baz")[[1]] <- 0
+
+  expect_identical(col, c(1, 2))
+  expect_identical(foo, c(3, 4))
+  expect_identical(
+    x,
+    structure(list(a = c(1, 2)), foo = c(3, 4), class = "bar")
+  )
+
+  tbl <- new_tibble(x)
+  x[["a"]][[1]] <- 0
+  expect_identical(tbl[["a"]], c(1, 2))
+})
+
 test_that("new_tibble checks", {
   scoped_lifecycle_errors()
 
