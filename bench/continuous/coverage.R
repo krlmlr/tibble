@@ -6,6 +6,14 @@ args <- commandArgs(TRUE)
 self <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
 here <- dirname(normalizePath(self, "/"))
 root <- dirname(dirname(here))
+out <- if (length(args)) {
+  file.path(normalizePath(dirname(args[[1]]), "/"), basename(args[[1]]))
+} else {
+  stdout()
+}
+# The .Rprofile of the repository sets its own flags for the compiler.
+Sys.unsetenv("R_MAKEVARS_USER")
+setwd(tempdir())
 
 # Code that is out of scope by nature
 out_of_scope <- c(
@@ -62,6 +70,35 @@ percent <- function(d) 100 * mean(d$value > 0)
 count <- function(d) sprintf("%d of %d lines", sum(d$value > 0), nrow(d))
 scoped <- lines[!lines$filename %in% out_of_scope, ]
 
+# Functions that only build error messages: abort_*(), msg_*(), and those that no other function calls.
+# No case is needed for each of them.
+definitions <- list()
+for (file in list.files(file.path(src, "R"), "[.][rR]$", full.names = TRUE)) {
+  for (x in as.list(parse(file))) {
+    if (is.call(x) && identical(x[[1]], quote(`<-`)) && is.name(x[[2]])) {
+      definitions[[as.character(x[[2]])]] <- all.names(x[[3]])
+    }
+  }
+}
+callers <- function(f) {
+  found <- names(definitions)[vapply(definitions, function(x) f %in% x, NA)]
+  generic <- sub("[.].*", "", f)
+  c(setdiff(found, f), if (generic != f) intersect(generic, names(definitions)))
+}
+exported <- parseNamespaceFile("tibble", dirname(src))$exports
+for_errors <- grep("^(abort|msg)_", names(definitions), value = TRUE)
+repeat {
+  more <- Filter(
+    function(f) length(callers(f)) && all(callers(f) %in% for_errors),
+    setdiff(names(definitions), c(for_errors, exported))
+  )
+  if (!length(more)) {
+    break
+  }
+  for_errors <- c(for_errors, more)
+}
+no_errors <- scoped[!scoped$functions %in% for_errors, ]
+
 row_md <- function(x) paste0("| ", paste(x, collapse = " | "), " |")
 files <- split(lines, lines$filename)
 files <- files[order(vapply(files, percent, 0), names(files))]
@@ -92,14 +129,18 @@ functions <- tapply(
   any
 )
 uncovered <- names(functions)[!functions]
-# Constructors of error messages are listed apart, they need no case each.
-is_error <- grepl(": (abort|msg|error)_", uncovered)
+is_error <- sub(".*: ", "", uncovered) %in% for_errors
 
 md <- c(
   "## Coverage of the benchmark cases",
   "",
   sprintf("- All code: %.1f%%, %s", percent(lines), count(lines)),
   sprintf("- Code in scope: %.1f%%, %s", percent(scoped), count(scoped)),
+  sprintf(
+    "- Code in scope without the functions that only build error messages: %.1f%%, %s",
+    percent(no_errors),
+    count(no_errors)
+  ),
   paste(
     "- In scope and without coverage:",
     list_md(setdiff(none, out_of_scope))
@@ -122,8 +163,8 @@ md <- c(
   if (any(!is_error)) paste0("- `", uncovered[!is_error], "`") else "None.",
   "",
   paste(
-    "Constructors of errors:",
+    "Functions that only build error messages:",
     list_md(sub(".*: ", "", uncovered[is_error]))
   )
 )
-writeLines(md, if (length(args)) args[[1]] else stdout())
+writeLines(md, out)
