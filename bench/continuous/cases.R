@@ -940,15 +940,22 @@ prepare_case <- function(name, side, target, reps = NULL) {
   if (!is.null(reps)) {
     return(reps)
   }
+  # On a busy machine, one batch can take several times longer than the next,
+  # so a batch is long enough only if the shortest of three is.
   reps <- 1L
-  while ((t <- time_batch(f, reps)) < target) {
-    reps <- as.integer(ceiling(reps * min(50, 1.1 * target / max(t, 1e-6))))
+  for (step in 1:30) {
+    t <- time_batch(f, reps)
+    if (t >= target) {
+      t <- min(t, time_batch(f, reps), time_batch(f, reps))
+    }
+    if (t >= target) {
+      break
+    }
+    # A coarse clock can show no time at all, which says little about the number of calls that is missing.
+    factor <- if (t > 0) min(50, 1.1 * target / t) else 4
+    reps <- as.integer(min(1e7, ceiling(reps * factor)))
   }
-  # On a busy machine, one batch can take several times longer than the next.
-  # A coarse clock can also measure nothing, or much too little.
-  t <- c(t, time_batch(f, reps), time_batch(f, reps))
-  factor <- target / min(t[t > 0])
-  as.integer(ceiling(reps * min(10, max(1, factor))))
+  reps
 }
 prepared <- NULL
 

@@ -45,6 +45,9 @@ With two refs, a round takes about half a minute.
 - A change is marked if the interval excludes 1 and the ratio is beyond 5%.
   Comparing a commit with itself marks one or two of more than a hundred cases, so a single mark can be chance.
   A mark on more than one platform, or one that a second run repeats, is a better sign.
+- A ref that does not load is tried once more in the same round, with a note in the report.
+  After a second failure it is left out of the rounds that follow, and the job fails.
+  It keeps the numbers from the rounds before, and the report says how many rounds each ratio covers.
 - With fewer rounds the intervals become much wider, and only large changes are marked.
 - "data.frame" is base R doing the same work on a data frame, where there is such a call.
 - The C code is compiled with the default flags of R, not with those for debugging that the `.Rprofile` of the repository sets.
