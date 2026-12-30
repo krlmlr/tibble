@@ -72,11 +72,16 @@ new_tibble <- function(x, ..., nrow = NULL, class = NULL, subclass = NULL) {
   if (!is.null(attrs) && "names" %in% names(attrs)) {
     # The last one wins
     names <- attrs[[max(which(names(attrs) == "names"))]]
+    if (is_missing(names)) {
+      names <- ""
+    }
   } else {
     # `names()` also returns the dimnames of a one-dimensional list
     names <- attributes(x)[["names"]]
   }
-  if (length(x) > 0 && is.null(names)) {
+  if (length(x) == 0) {
+    names <- character()
+  } else if (is.null(names)) {
     abort_names_must_be_non_null()
   }
 
@@ -94,7 +99,7 @@ new_tibble <- function(x, ..., nrow = NULL, class = NULL, subclass = NULL) {
     abort("`class` must be NULL or a character vector", call = NULL)
   }
 
-  .Call(`tibble_new_tibble`, x, nrow, as.vector(class), attrs)
+  .Call(`tibble_new_tibble`, x, nrow, names, as.vector(class), attrs)
 }
 
 #' @description
@@ -134,15 +139,29 @@ check_minimal_names <- function(x) {
 
 # Same as `map_int(x, vec_size)`, checks all elements at once
 col_lengths <- function(x) {
-  # `map_int()` also dispatches on `as.list()`
-  cols <- if (is.object(x)) as.list(x) else x
-
-  if (!is_plain_list(cols) || !list_sizes_works(cols)) {
-    # Raises the error for elements that aren't vectors
+  # For few columns, the setup below costs more than it saves.
+  # `length(x)` could call a method.
+  if (length(unclass(x)) < 5L) {
     return(map_int(x, vec_size))
   }
 
-  sizes <- vctrs::list_sizes(cols)
+  # `map_int()` also dispatches on `as.list()`
+  cols <- if (is.object(x)) as.list(x) else x
+
+  if (!is_plain_list(cols) || list_any_long(cols)) {
+    return(map_int(x, vec_size))
+  }
+
+  # Checking with `list_all_vectors()` first is too slow for columns with a class
+  sizes <- tryCatch(
+    vctrs::list_sizes(cols),
+    vctrs_error_scalar_type = function(cnd) NULL
+  )
+  if (is.null(sizes)) {
+    # Raises the error with the original message and call
+    return(map_int(x, vec_size))
+  }
+
   names(sizes) <- names(x)
   sizes
 }

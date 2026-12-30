@@ -102,6 +102,60 @@ test_that("as.data.frame() repairs invalid tibbles", {
   )
 })
 
+test_that("as.data.frame() fails for tibbles without names", {
+  tbl <- new_tibble(list(a = 1:2), nrow = 2)
+  attr(tbl, "names") <- NULL
+  expect_error(as.data.frame(tbl))
+})
+
+test_that("as.data.frame() returns an S3 object for S4 objects", {
+  tbl <- asS4(tibble(a = c(x = 1)))
+  expect_true(isS4(tbl))
+
+  expect_warning(df <- as.data.frame(tbl), "S4")
+  expect_false(isS4(df))
+  expect_identical(df, data.frame(a = 1))
+})
+
+test_that("as.data.frame() keeps records next to other columns", {
+  rcrd <- new_rcrd(list(a = 1:2, b = c("x", "y")))
+  tbl <- tibble(x = c(u = 1, v = 2), rcrd = rcrd, y = c(u = 3, v = 4))
+  df <- as.data.frame(tbl)
+
+  expect_identical(df$x, c(1, 2))
+  expect_identical(df$rcrd, rcrd)
+  expect_identical(df$y, c(3, 4))
+})
+
+test_that("as.data.frame() supports POSIXlt", {
+  time <- as.POSIXlt(c("2020-01-01", "2020-01-02"), tz = "UTC")
+  # tibble() converts to POSIXct
+  tbl <- new_tibble(list(time = time), nrow = 2)
+  df <- as.data.frame(tbl)
+
+  expect_s3_class(df, "data.frame", exact = TRUE)
+  expect_s3_class(df$time, "POSIXlt")
+  expect_identical(format(df$time), c("2020-01-01", "2020-01-02"))
+})
+
+test_that("as.data.frame() keeps nested tibbles", {
+  inner <- tibble(b = c(x = 1L, y = 2L))
+  df <- as.data.frame(tibble(a = 1:2, inner = inner))
+
+  expect_s3_class(df, "data.frame", exact = TRUE)
+  expect_identical(df$inner, inner)
+})
+
+test_that("as.data.frame() supports grouped data frames as columns", {
+  skip_if_not_installed("dplyr")
+
+  inner <- dplyr::group_by(tibble(g = c(1, 1, 2)), g)
+  df <- as.data.frame(tibble(a = 1:3, inner = inner))
+
+  expect_s3_class(df, "data.frame", exact = TRUE)
+  expect_identical(df$inner, inner)
+})
+
 test_that("names<-() strips attributes from the names", {
   tbl <- new_tibble(list(a = 1, b = 2), foo = "bar", class = "sub")
   tbl_copy <- unserialize(serialize(tbl, NULL))
@@ -125,6 +179,24 @@ test_that("names<-() is deprecated for factors", {
     class = "lifecycle_warning_deprecated"
   )
   expect_identical(tbl, tibble(d = 1, c = 2))
+})
+
+test_that("names<-() checks the length without dispatch", {
+  scoped_lifecycle_warnings()
+  rlang::local_bindings(
+    length.tibble_test_names = function(x) 2L,
+    .env = globalenv()
+  )
+
+  tbl <- tibble(a = 1, b = 2)
+  expect_warning(
+    expect_warning(
+      names(tbl) <- structure("c", class = "tibble_test_names"),
+      class = "lifecycle_warning_deprecated"
+    ),
+    class = "lifecycle_warning_deprecated"
+  )
+  expect_identical(names(tbl), c("c", NA))
 })
 
 test_that("names<-()", {

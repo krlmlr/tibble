@@ -137,8 +137,10 @@ test_that("rownames_to_column() and rowid_to_column() reject bad names", {
   df <- data.frame(a = 1:2)
   dup <- set_names(data.frame(1:2, 3:4), c("a", "a"))
 
-  expect_error(rownames_to_column(df, 1))
-  expect_error(rownames_to_column(df, c("x", "y")))
+  expect_snapshot(error = TRUE, {
+    rownames_to_column(df, 1)
+    rownames_to_column(df, c("x", "y"))
+  })
   expect_error(rownames_to_column(df, ""), class = "tibble_error")
   expect_error(rownames_to_column(df, "..1"), class = "tibble_error")
   expect_error(rownames_to_column(dup), class = "lifecycle_error_deprecated")

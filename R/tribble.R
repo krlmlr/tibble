@@ -187,9 +187,17 @@ has_only_scalars <- function(x) {
     return(TRUE)
   }
 
-  !any(vapply(x, is.list, NA)) &&
-    list_sizes_works(x) &&
-    all(vctrs::list_sizes(x) == 1L)
+  if (any(vapply(x, is.list, NA))) {
+    return(FALSE)
+  }
+  if (!vctrs::list_all_vectors(x)) {
+    return(FALSE)
+  }
+  if (list_any_long(x)) {
+    return(!some(x, needs_list_col))
+  }
+
+  all(vctrs::list_sizes(x) == 1L)
 }
 
 turn_frame_data_into_frame_matrix <- function(

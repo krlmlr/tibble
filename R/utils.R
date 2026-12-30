@@ -15,10 +15,9 @@ is_plain_list <- function(x) {
   is_list(x) && !is.object(x) && is.null(dim(x))
 }
 
-# `vctrs::list_sizes()` fails for scalars, and returns wrong sizes for long vectors.
-# `lengths()` returns a double vector if any element is a long vector.
-list_sizes_works <- function(x) {
-  vctrs::list_all_vectors(x) && is.integer(lengths(x, use.names = FALSE))
+# `vctrs::list_sizes()` returns wrong sizes for long vectors
+list_any_long <- function(x) {
+  .Call(`tibble_list_any_long`, x)
 }
 
 # Work around bug in R 3.3.0

@@ -5,9 +5,12 @@
 static SEXP copy_list(SEXP x) {
 #if R_VERSION < R_Version(4, 0, 0)
   // Without reference counting, the elements must be marked as shared.
-  // R does this for us, at the price of a different order of the attributes.
-  return Rf_shallow_duplicate(x);
-#else
+  // This is a side effect of the copy, which is not used otherwise.
+  // `MARK_NOT_MUTABLE()` is a function only since R 3.6.0, and not usable in
+  // every version before.
+  Rf_shallow_duplicate(x);
+#endif
+
   R_xlen_t n = Rf_xlength(x);
   SEXP out = PROTECT(Rf_allocVector(VECSXP, n));
 
@@ -17,7 +20,6 @@ static SEXP copy_list(SEXP x) {
 
   UNPROTECT(1);
   return out;
-#endif
 }
 
 static SEXP make_rownames(SEXP nrow) {
@@ -40,15 +42,17 @@ static SEXP make_rownames(SEXP nrow) {
 //
 // x: a bare list, its attributes are kept except for the row names
 // nrow: a nonnegative integer, or a double if it doesn't fit
+// names: the names, coerced to character if necessary
 // class_: the full class, including "data.frame"
 // attrs: a pairlist of attributes to add or replace, or NULL.
-//   Attributes with an empty name are ignored, `NULL` removes an attribute.
+//   Attributes with an empty name and `names` are ignored.
+//   `NULL` removes an attribute.
 //   The values are never evaluated, some packages store calls here.
 //
 // The order of the attributes affects hashes.
 // It is the same as with `vctrs::new_data_frame()`,
 // with the attributes `n` and `x` after the class.
-SEXP tibble_new_tibble(SEXP x, SEXP nrow, SEXP class_, SEXP attrs) {
+SEXP tibble_new_tibble(SEXP x, SEXP nrow, SEXP names, SEXP class_, SEXP attrs) {
   if (TYPEOF(x) != VECSXP) {
     Rf_error("Internal: tibble_new_tibble: `x` must be a list.");
   }
@@ -59,7 +63,6 @@ SEXP tibble_new_tibble(SEXP x, SEXP nrow, SEXP class_, SEXP attrs) {
   SEXP syms_n = Rf_install("n");
   SEXP syms_x = Rf_install("x");
 
-  SEXP names = PROTECT(Rf_getAttrib(x, R_NamesSymbol));
   SEXP attr_n = PROTECT(Rf_getAttrib(x, syms_n));
   SEXP attr_x = PROTECT(Rf_getAttrib(x, syms_x));
   SEXP dim = PROTECT(Rf_getAttrib(x, R_DimSymbol));
@@ -100,27 +103,29 @@ SEXP tibble_new_tibble(SEXP x, SEXP nrow, SEXP class_, SEXP attrs) {
     SEXP tag = TAG(node);
     SEXP value = CAR(node);
 
-    if (tag == R_NilValue || tag == R_RowNamesSymbol) {
+    if (tag == R_NilValue || tag == R_RowNamesSymbol || tag == R_NamesSymbol) {
       continue;
-    } else if (tag == R_NamesSymbol) {
-      names = value;
     } else if (tag == syms_n) {
       attr_n = value;
     } else if (tag == syms_x) {
       attr_x = value;
     } else if (tag == R_ClassSymbol && value != R_NilValue) {
       // Only possible by splicing
-      Rf_error("formal argument \"class\" matched by multiple actual arguments"
+      Rf_error(
+        "formal argument \"class\" matched by multiple actual arguments"
       );
     } else {
       Rf_setAttrib(out, tag, value);
     }
   }
 
-  if (Rf_xlength(x) == 0) {
-    names = Rf_allocVector(STRSXP, 0);
+  if (attr_n == R_MissingArg || attr_x == R_MissingArg) {
+    Rf_error(
+      "argument \"%s\" is missing, with no default",
+      attr_n == R_MissingArg ? "n" : "x"
+    );
   }
-  PROTECT(names);
+
   Rf_setAttrib(out, R_NamesSymbol, names);
 #if R_VERSION >= R_Version(4, 6, 0)
   Rf_setAttrib(out, R_RowNamesSymbol, row_names);
@@ -129,6 +134,6 @@ SEXP tibble_new_tibble(SEXP x, SEXP nrow, SEXP class_, SEXP attrs) {
   Rf_setAttrib(out, syms_n, attr_n);
   Rf_setAttrib(out, syms_x, attr_x);
 
-  UNPROTECT(7);
+  UNPROTECT(5);
   return out;
 }

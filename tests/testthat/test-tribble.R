@@ -244,6 +244,38 @@ test_that("tribble() works with many rows and columns", {
   )
 })
 
+test_that("tribble() and frame_matrix() don't call the length() method of cells", {
+  length_fails <- function(x) stop("length fails")
+  length_huge <- function(x) 2^33
+  length_recursive <- function(x) nrow(as_tibble(list(v = x)))
+  vctrs::s3_register("base::length", "tibble_length_fails", length_fails)
+  vctrs::s3_register("base::length", "tibble_length_huge", length_huge)
+  vctrs::s3_register(
+    "base::length",
+    "tibble_length_recursive",
+    length_recursive
+  )
+  classes <- paste0("tibble_length_", c("fails", "huge", "recursive"))
+
+  for (class in classes) {
+    x <- structure(1, class = class)
+    expect_identical(unclass(tribble(~x, x, x)$x), c(1, 1))
+    expect_identical(unclass(tribble(~x, !!!rep(list(x), 6))$x), rep(1, 6))
+    expect_identical(frame_matrix(~x, x, x), frame_matrix(~x, 1, 1))
+    expect_identical(
+      frame_matrix(~x, !!!rep(list(x), 6)),
+      frame_matrix(~x, !!!rep(list(1), 6))
+    )
+  }
+})
+
+test_that("tribble() creates a list for long vectors", {
+  # Compact sequences and 64-bit lengths are needed
+  skip_if(getRversion() < "3.5.0")
+  skip_if(.Machine$sizeof.pointer < 8)
+  expect_type(tribble(~x, 1, 1:(2^32 + 1))$x, "list")
+})
+
 # ---- frame_matrix() ----
 
 test_that("frame_matrix constructs a matrix as expected", {
