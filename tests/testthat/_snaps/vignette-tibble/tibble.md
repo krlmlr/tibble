@@ -204,8 +204,7 @@ df$a
 
 df2 <- tibble(abc = 1)
 df2$a
-#> Warning: Unknown or uninitialised column: `a`.
-#> NULL
+#> [1] 1
 ```
 
 However, tibbles respect the `drop` argument if it is provided:

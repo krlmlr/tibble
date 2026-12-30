@@ -400,15 +400,12 @@
       foo <- tibble(data = 1:10)
       foo$d
     Condition
-      Warning:
-      Unknown or uninitialised column: `d`.
+      Warning in `<tibble[,1]>$d`:
+      partial match of 'd' to 'data'
     Output
-      NULL
+       [1]  1  2  3  4  5  6  7  8  9 10
     Code
       foo$e
-    Condition
-      Warning:
-      Unknown or uninitialised column: `e`.
     Output
       NULL
     Code
