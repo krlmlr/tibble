@@ -1845,3 +1845,39 @@ test_that("[<- shows warnings that appear only once for many columns", {
   expect_no_warning(df[2, ] <- value)
   expect_identical(unclass(df$b), c(7L, 7L, 3L))
 })
+
+test_that("[<- keeps results and errors for unusual columns among many", {
+  df <- new_tibble(set_names(rep(list(1:2), 12), letters[1:12]), nrow = 2)
+  value <- as.list(12:1)
+
+  # Classed arrays
+  df$b <- structure(c(1, 2, 3, 4), dim = c(2L, 2L), class = "Date")
+  value[[2]] <- structure(c(8, 9), dim = c(1L, 2L), class = "Date")
+  out <- df
+  out[1, ] <- value
+  expect_identical(
+    out$b,
+    structure(c(8, 2, 9, 4), dim = c(2L, 2L), class = "Date")
+  )
+  expect_identical(out$l, c(1L, 2L))
+
+  value[[2]] <- 1L
+  cnd <- expect_error(
+    out[1, ] <- value,
+    class = "tibble_error_assign_incompatible_type"
+  )
+  expect_identical(cnd$name, "b")
+
+  # Corrupt factor
+  df$b <- structure(1:2, levels = 1:2, class = "factor")
+  value[[2]] <- df$b[1]
+  expect_error(df[1, ] <- value, "corrupt factor")
+})
+
+test_that("[<- keeps the row names of long tibbles with many columns", {
+  df <- new_tibble(set_names(rep(list(1:1000), 12), letters[1:12]), nrow = 1000)
+  df[2, ] <- as.list(1:12)
+
+  expect_identical(.row_names_info(df, 0L), c(NA, -1000L))
+  expect_identical(df$l[1:3], c(1L, 12L, 3L))
+})

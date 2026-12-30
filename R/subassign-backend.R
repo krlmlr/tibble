@@ -329,10 +329,14 @@ tbl_subassign_row_all <- function(x, i, value) {
     error = function(cnd) NULL
   )
 
-  if (!is.null(xo)) {
-    attributes(xo) <- attributes(x)
+  if (is.null(xo)) {
+    return(NULL)
   }
-  xo
+
+  # Keeps the attributes of `x`.
+  # Copying them would expand the compact row names.
+  x[] <- xo
+  x
 }
 
 vectbl_assign <- function(x, i, value) {

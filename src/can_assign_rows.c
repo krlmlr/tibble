@@ -28,13 +28,20 @@ static bool is_native_type(SEXP x) {
     return false;
   }
 
+  // The errors for arrays with a class depend on the way they are assigned,
+  // the same goes for factors without valid levels below
+  if (Rf_getAttrib(x, R_DimSymbol) != R_NilValue) {
+    return false;
+  }
+
   const bool is_int = (TYPEOF(x) == INTSXP);
   const bool is_num = (is_int || TYPEOF(x) == REALSXP);
   const char* cls_1 = CHAR(STRING_ELT(cls, 0));
 
   switch (Rf_xlength(cls)) {
   case 1:
-    return (is_int && strcmp(cls_1, "factor") == 0) ||
+    return (is_int && strcmp(cls_1, "factor") == 0 &&
+            TYPEOF(Rf_getAttrib(x, R_LevelsSymbol)) == STRSXP) ||
            (is_num && strcmp(cls_1, "Date") == 0);
   case 2:
     return is_num && strcmp(cls_1, "POSIXct") == 0 &&
