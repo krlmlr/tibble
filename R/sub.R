@@ -360,7 +360,8 @@ vectbl_as_row_index <- function(
 
   nr <- fast_nrow(x)
 
-  loc <- simple_locations(i, nr)
+  # Rows are not matched by name, the shortcut never applies to characters
+  loc <- if (!is.character(i)) simple_locations(i, nr)
   if (!is.null(loc)) {
     return(loc)
   }
