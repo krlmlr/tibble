@@ -3,8 +3,16 @@
 `$<-.tbl_df` <- function(x, name, value) {
   # Evaluate `x` before `value`
   nrow <- fast_nrow(x)
-  if (is_simple_column(value, nrow)) {
-    return(tbl_set_col(x, as_string(name), value))
+  size <- simple_column_size(value, nrow)
+  if (size == nrow || size == 1L) {
+    return(tbl_set_col(
+      x,
+      as_string(name),
+      value,
+      size,
+      nrow,
+      value_arg = substitute(value)
+    ))
   }
 
   tbl_subassign(
@@ -51,8 +59,9 @@
   if (is.null(i) && is_bare_vector(j) && is_string(j)) {
     # Evaluate `x` before `value`
     nrow <- fast_nrow(x)
-    if (is_simple_column(value, nrow)) {
-      return(tbl_set_col(x, j, value))
+    size <- simple_column_size(value, nrow)
+    if (size == nrow || size == 1L) {
+      return(tbl_set_col(x, j, value, size, nrow, value_arg, target = x))
     }
   }
 
