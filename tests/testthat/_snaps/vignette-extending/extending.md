@@ -82,12 +82,7 @@ my_tbl_df[, "a"]
 ```
 
 ```
-## # A tibble: 3 x 1
-##       a
-##   <int>
-## 1     1
-## 2     2
-## 3     3
+## [1] 1 2 3
 ```
 
 ### Data frame example
