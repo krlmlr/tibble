@@ -110,6 +110,19 @@
       New names:
       * `if` -> `.if`
 
+# as_tibble() supports any name in `rownames =` that isn't empty
+
+    Code
+      as_tibble(df, rownames = "")
+    Condition
+      Error in `quos()`:
+      ! attempt to use zero-length variable name
+    Code
+      as_tibble(df, rownames = 1)
+    Condition
+      Error in `quos()`:
+      ! The LHS of `:=` must be a string, not the number 1.
+
 # creates col names with name repair
 
     Code

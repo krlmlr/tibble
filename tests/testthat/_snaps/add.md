@@ -1,3 +1,16 @@
+# add_column() fails for missing and fractional positions
+
+    Code
+      add_column(df, z = 3, .after = NA_real_)
+    Condition
+      Error in `if (from > to) ...`:
+      ! missing value where TRUE/FALSE needed
+    Code
+      add_column(df, z = 3, .after = NaN)
+    Condition
+      Error in `if (from > to) ...`:
+      ! missing value where TRUE/FALSE needed
+
 # output test
 
     Code

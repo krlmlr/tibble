@@ -354,9 +354,14 @@ test_that("add_column() inserts at all positions", {
 test_that("add_column() fails for missing and fractional positions", {
   df <- tibble(a = 1, b = 2)
 
-  expect_error(add_column(df, z = 3, .after = NA_real_))
-  expect_error(add_column(df, z = 3, .after = NaN))
-  expect_error(add_column(df, z = 3, .after = 0.5))
+  expect_error(
+    add_column(df, z = 3, .after = 0.5),
+    class = "vctrs_error_subscript_type"
+  )
+  expect_snapshot(error = TRUE, {
+    add_column(df, z = 3, .after = NA_real_)
+    add_column(df, z = 3, .after = NaN)
+  })
 })
 
 test_that("add_column() keeps the attributes of a tibble but not its row names", {
