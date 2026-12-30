@@ -283,7 +283,11 @@ tibble_quos <- function(
             if (!is_null[[k]]) {
               output[[k]] <- vec_recycle(output[[k]], current_size)
             }
-            add_to_env2(output[[k]], col_names[[k]], env = env)
+            if (col_names[[k]] == "") {
+              imap(output[[k]], add_to_env, env)
+            } else {
+              env[[col_names[[k]]]] <- output[[k]]
+            }
           }
 
           first_size <- current_size
@@ -339,16 +343,6 @@ new_data_mask_with_data <- function(env) {
   mask <- new_data_mask(env)
   mask$.data <- as_data_pronoun(env)
   mask
-}
-
-add_to_env2 <- function(x, given_name, name = given_name, env) {
-  if (is.data.frame(x) && given_name == "") {
-    imap(x, add_to_env, env)
-    ""
-  } else {
-    add_to_env(x, name, env)
-    name
-  }
 }
 
 add_to_env <- function(x, name, env) {
