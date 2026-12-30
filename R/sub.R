@@ -91,7 +91,7 @@ NULL
   # `nargs()` also counts empty arguments, `x[["name", ]]` remains an error.
   if (nargs() == 2L && !missing(i)) {
     if (
-      (is_bare_vector(i) && is_string(i)) || is_simple_location(i, length(x))
+      (is_plain_vector(i) && is_string(i)) || is_simple_location(i, length(x))
     ) {
       return(.subset2(x, i))
     }
