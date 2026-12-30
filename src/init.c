@@ -10,6 +10,7 @@ static const R_CallMethodDef CallEntries[] = {
   { "tibble_restore_impl", (DL_FUNC)&tibble_restore_impl, 2 },
   { "tibble_new_tibble", (DL_FUNC)&tibble_new_tibble, 4 },
   { "tibble_matrix_to_cells", (DL_FUNC)&tibble_matrix_to_cells, 1 },
+  { "tibble_can_assign_rows", (DL_FUNC)&tibble_can_assign_rows, 2 },
   { "tibble_need_coerce", (DL_FUNC)&tibble_need_coerce, 1 },
 
   { NULL, NULL, 0 }

@@ -248,8 +248,8 @@ tbl_subassign_row <- function(x, i, value, i_arg, value_arg, call) {
   recycled_value <- vectbl_recycle_rhs_cols(value, length(x), call)
 
   # Avoid the overhead of one `vec_assign()` call per column.
-  # The setup only pays off for more than about a dozen columns.
-  if (length(x) >= 16L) {
+  # The setup only pays off for more than a few columns.
+  if (length(x) >= 8L) {
     xo <- tbl_subassign_row_all(x, i, recycled_value)
     if (!is.null(xo)) {
       return(xo)
@@ -280,47 +280,34 @@ tbl_subassign_row <- function(x, i, value, i_arg, value_arg, call) {
 
 # Shortcut for `tbl_subassign_row()`: assigns to all columns in one call.
 # Returns `NULL` if this isn't possible.
-# This includes all errors and warnings,
-# so that the caller finds the offending column and signals each of them once.
+# This includes all errors, so that the caller finds the offending column.
 tbl_subassign_row_all <- function(x, i, value) {
-  # `vectbl_assign()` may change the type of logical columns
-  is_lgl <- vapply(x, is.logical, NA)
-  if (any(is_lgl) && !all(vapply(value[is_lgl], is.logical, NA))) {
+  if (!.Call(`tibble_can_assign_rows`, x, value)) {
     return(NULL)
   }
 
+  n <- vec_size(x[[1L]])
+  n_value <- vec_size(value[[1L]])
+
   # `vec_assign()` matches columns by name, but we need to match by position
   names <- list(names = as.character(seq_along(x)))
+  xo <- x
+  attributes(xo) <- names
+  attributes(value) <- names
 
-  tryCatch(
-    {
-      n <- vctrs::list_sizes(x)
-      n_value <- vctrs::list_sizes(value)
-
-      # `vec_assign()` relies on columns of the same size.
-      # An element of size zero may be `NULL`, which isn't a valid column.
-      if (
-        n[[1L]] > 0L &&
-          n_value[[1L]] > 0L &&
-          all(n == n[[1L]]) &&
-          all(n_value == n_value[[1L]])
-      ) {
-        xo <- x
-        attributes(xo) <- names
-        attributes(value) <- names
-
-        xo <- vec_assign(
-          new_data_frame(xo, n = n[[1L]]),
-          i,
-          new_data_frame(value, n = n_value[[1L]])
-        )
-        attributes(xo) <- attributes(x)
-        xo
-      }
-    },
-    error = function(cnd) NULL,
-    warning = function(cnd) NULL
+  xo <- tryCatch(
+    vec_assign(
+      new_data_frame(xo, n = n),
+      i,
+      new_data_frame(value, n = n_value)
+    ),
+    error = function(cnd) NULL
   )
+
+  if (!is.null(xo)) {
+    attributes(xo) <- attributes(x)
+  }
+  xo
 }
 
 vectbl_assign <- function(x, i, value) {

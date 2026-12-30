@@ -1582,6 +1582,60 @@ test_that("[<- assigns rows of many columns like it assigns each column", {
   expect_identical(df, original)
 })
 
+test_that("[<- assigns rows of many columns of basic types", {
+  df <- tibble(
+    int = 1:3,
+    dbl = c(0.5, 1.5, 2.5),
+    chr = letters[1:3],
+    lgl = c(TRUE, FALSE, NA),
+    na = NA,
+    cpl = 1:3 + 1i,
+    raw = as.raw(1:3),
+    fct = factor(c("a", "b", "a")),
+    date = as.Date("2020-01-01") + 0:2,
+    dttm = as.POSIXct("2020-01-01", tz = "UTC") + 0:2,
+    named = c(x = 1, y = 2, z = 3),
+    mat = matrix(1:6, ncol = 2)
+  )
+  original <- df
+
+  out <- df
+  out[c(3, 1), ] <- df[1:2, ]
+  expected <- df
+  for (j in seq_along(df)) {
+    expected[c(3, 1), j] <- df[1:2, j]
+  }
+  expect_identical(out, expected)
+  expect_identical(out$int, c(2L, 2L, 1L))
+  expect_identical(out$fct, factor(c("b", "b", "a")))
+  expect_identical(out$mat, matrix(c(2L, 2L, 1L, 5L, 5L, 4L), ncol = 2))
+  expect_identical(out$named, c(x = 2, y = 2, z = 1))
+
+  out <- df
+  out[4:5, ] <- NA
+  expect_identical(out, df[c(1:3, NA, NA), ])
+
+  # Compatible types
+  value <- as.list(df[1, ])
+  value$int <- 7
+  value$dbl <- 8L
+  value$fct <- "b"
+  value$date <- as.POSIXct("2021-01-01", tz = "UTC")
+  value$na <- FALSE
+  out <- df
+  out[1, ] <- value
+  expect_identical(out$int, c(7L, 2:3))
+  expect_identical(out$dbl, c(8, 1.5, 2.5))
+  expect_identical(out$fct, factor(c("b", "b", "a")))
+  expect_identical(
+    out$date,
+    as.Date(c("2021-01-01", "2020-01-02", "2020-01-03"))
+  )
+  expect_identical(out$na, c(FALSE, NA, NA))
+
+  expect_identical(df, original)
+})
+
 test_that("[<- matches many columns by position and keeps attributes", {
   df <- new_tibble(
     set_names(as.list(1:20), c("a", "a", NA, "", letters[5:20])),
@@ -1595,7 +1649,8 @@ test_that("[<- matches many columns by position and keeps attributes", {
   out[1, ] <- value
 
   expect_identical(lapply(seq_along(out), function(j) out[[j]]), as.list(20:1))
-  expect_identical(attributes(out), attributes(df))
+  # The order depends on the version of vctrs
+  expect_mapequal(attributes(out), attributes(df))
 })
 
 test_that("[<- can change the type of logical columns among many", {
@@ -1679,4 +1734,24 @@ test_that("[<- signals warnings of the columns once for many columns", {
     class = "tibble_error_assign_incompatible_type"
   )
   expect_identical(warnings, "Noisy cast")
+})
+
+test_that("[<- shows warnings that appear only once for many columns", {
+  local_options(rlib_warning_verbosity = "default")
+  local_bindings(
+    vec_cast.tibble_once.tibble_once = function(x, to, ...) {
+      warn("Once", .frequency = "once", .frequency_id = "tibble_once")
+      x
+    },
+    .env = global_env()
+  )
+  reset_warning_verbosity("tibble_once")
+  df <- new_tibble(set_names(rep(list(1:3), 20), letters[1:20]), nrow = 3)
+  df$b <- structure(1:3, class = "tibble_once")
+  value <- as.list(1:20)
+  value[[2]] <- structure(7L, class = "tibble_once", foo = "bar")
+
+  expect_warning(df[1, ] <- value, "Once")
+  expect_no_warning(df[2, ] <- value)
+  expect_identical(unclass(df$b), c(7L, 7L, 3L))
 })
