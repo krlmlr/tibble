@@ -1012,6 +1012,96 @@ test_that("$<- and [[<- evaluate the data before the value", {
   expect_identical(log, c("x", "value"))
 })
 
+test_that("$<- and [[<- don't use the length() method of the value", {
+  registerS3method(
+    "length",
+    "tibble_test_no_length",
+    function(x) stop("length() called"),
+    envir = baseenv()
+  )
+
+  for (n in c(1L, 3L)) {
+    value <- structure(seq_len(n) + 0, class = "tibble_test_no_length")
+
+    df <- tibble(a = 1:3)
+    df$a <- value
+    df[["b"]] <- value
+    expect_identical(unclass(.subset2(df, "a")), rep_len(c(1, 2, 3)[1:n], 3))
+    expect_identical(unclass(.subset2(df, "b")), rep_len(c(1, 2, 3)[1:n], 3))
+  }
+})
+
+test_that("[[<- uses the names() method of a subclass", {
+  registerS3method(
+    "names",
+    "tibble_test_upper",
+    function(x) toupper(NextMethod()),
+    envir = baseenv()
+  )
+  stored_names <- function(x) attr(unclass(x), "names")
+
+  df <- new_tibble(list(a = 1), nrow = 1, class = "tibble_test_upper")
+  df[["A"]] <- 2
+  expect_identical(stored_names(df), "a")
+  expect_identical(unclass(df)[[1]], 2)
+
+  df[["b"]] <- 3
+  expect_identical(stored_names(df), c("a", "b"))
+})
+
+test_that("$<- and [[<- report corrupt data frames that can't be recycled", {
+  value <- structure(list(x = mean), class = "data.frame", row.names = 1L)
+  df <- tibble(a = 1:3)
+  expect_error(df$a <- value, "Assigned data `value` must be a vector")
+  expect_error(df[["b"]] <- value, "Assigned data `value` must be a vector")
+})
+
+test_that("$<-, [[<- and [<- are equivalent for one column", {
+  plain <- tibble(a = 1:3, b = 4:6)
+  tibbles <- list(
+    plain,
+    new_tibble(plain, nrow = 3, foo = "bar", class = "sub"),
+    # Class before names and row names
+    structure(
+      list(1:3, 4:6),
+      class = c("sub", "tbl_df", "tbl", "data.frame"),
+      foo = "bar",
+      row.names = 1:3,
+      names = c("a", "b")
+    ),
+    tibble(.rows = 3)
+  )
+  values <- list(
+    NULL,
+    3:1,
+    1,
+    factor("a"),
+    as.Date("2020-01-01"),
+    list(1),
+    list(1, 2, 3),
+    data.frame(x = 1:3),
+    c(x = 1)
+  )
+
+  for (x in tibbles) {
+    for (value in values) {
+      # Update or remove an existing column, add a column or remove nothing
+      for (name in c("a", "new")) {
+        dollar <- eval(bquote(`$<-`(x, .(as.name(name)), value)))
+        subset2 <- x
+        subset2[[name]] <- value
+        subset <- x
+        subset[name] <- list(value)
+
+        expect_identical(dollar, subset)
+        expect_identical(subset2, subset)
+        expect_identical(names(attributes(dollar)), names(attributes(subset)))
+        expect_identical(names(attributes(subset2)), names(attributes(subset)))
+      }
+    }
+  }
+})
+
 test_that("output test", {
   skip_if_not_installed("vctrs", "0.6.5.9000")
 
