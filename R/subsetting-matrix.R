@@ -56,7 +56,7 @@ tbl_subassign_matrix <- function(
     }
   )
 
-  vectbl_restore(xo, x)
+  tibble_reconstruct(xo, x)
 }
 
 matrix_to_cells <- function(j, x, j_arg, call = caller_env()) {

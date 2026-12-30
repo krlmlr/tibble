@@ -189,20 +189,19 @@ NULL
     }
   }
 
-  if (is.null(i)) {
-    nrow <- fast_nrow(x)
-  } else {
+  if (!is.null(i)) {
     i <- vectbl_as_row_index(i, x, i_arg)
     # Slicing a bare data frame validates `i` only once, not once per column
-    xo <- vec_slice(new_data_frame(unclass(xo), n = fast_nrow(x)), i)
-    nrow <- length(i)
+    xo <- new_data_frame(unclass(xo), n = fast_nrow(x))
+    xo <- tibble_row_slice(xo, i)
+  } else if (!is.null(j)) {
+    xo <- new_data_frame(xo, n = fast_nrow(x))
   }
 
   if (drop && length(xo) == 1L) {
     tbl_subset2(xo, 1L, j_arg)
   } else {
-    attr(xo, "row.names") <- .set_row_names(nrow)
-    vectbl_restore(xo, x)
+    tibble_reconstruct(xo, x)
   }
 }
 
@@ -411,12 +410,6 @@ fix_oob_invalid <- function(i, is_na_orig) {
 
 fast_nrow <- function(x) {
   .row_names_info(x, 2L)
-}
-
-# External ----------------------------------------------------------------
-
-vectbl_restore <- function(xo, x) {
-  .Call(`tibble_restore_impl`, xo, x)
 }
 
 # Errors ------------------------------------------------------------------
