@@ -250,7 +250,11 @@ test_that("tribble() and frame_matrix() don't call the length() method of cells"
   length_recursive <- function(x) nrow(as_tibble(list(v = x)))
   vctrs::s3_register("base::length", "tibble_length_fails", length_fails)
   vctrs::s3_register("base::length", "tibble_length_huge", length_huge)
-  vctrs::s3_register("base::length", "tibble_length_recursive", length_recursive)
+  vctrs::s3_register(
+    "base::length",
+    "tibble_length_recursive",
+    length_recursive
+  )
   classes <- paste0("tibble_length_", c("fails", "huge", "recursive"))
 
   for (class in classes) {
