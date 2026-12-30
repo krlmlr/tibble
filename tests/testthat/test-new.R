@@ -446,6 +446,17 @@ test_that("col_lengths() fails for scalars and long vectors", {
   expect_error(col_lengths(list(1, 2, 3, 4, 1:(2^32 + 1))))
 })
 
+test_that("col_lengths() doesn't call the length() method of the list", {
+  length_fails <- function(x) stop("length fails")
+  vctrs::s3_register("base::length", "tibble_list_length_fails", length_fails)
+  class <- c("tibble_list_length_fails", "list")
+
+  x <- structure(list(a = 1:2), class = class)
+  expect_identical(col_lengths(x), c(a = 2L))
+  x <- structure(list(a = 1, b = 1, c = 1, d = 1, e = 1), class = class)
+  expect_identical(col_lengths(x), c(a = 1L, b = 1L, c = 1L, d = 1L, e = 1L))
+})
+
 test_that("validate_tibble() doesn't call the length() method of columns", {
   length_fails <- function(x) stop("length fails")
   length_huge <- function(x) 2^33
