@@ -134,6 +134,12 @@ check_minimal_names <- function(x) {
 
 # Same as `map_int(x, vec_size)`, checks all elements at once
 col_lengths <- function(x) {
+  # For few columns, the setup below costs more than it saves.
+  # `length(x)` could call a method.
+  if (length(unclass(x)) < 5L) {
+    return(map_int(x, vec_size))
+  }
+
   # `map_int()` also dispatches on `as.list()`
   cols <- if (is.object(x)) as.list(x) else x
 

@@ -879,5 +879,9 @@ test_that("as_tibble() doesn't call the length() method of columns", {
     expect_identical(unclass(out$a), unclass(x))
     expect_identical(out$b, c(1, 1))
     expect_identical(attr(out, "row.names"), 1:2)
+
+    out <- as_tibble(list(a = x, b = 1, c = 2, d = 3, e = x))
+    expect_identical(unclass(out$e), unclass(x))
+    expect_identical(out$b, c(1, 1))
   }
 })
