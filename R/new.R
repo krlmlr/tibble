@@ -72,11 +72,16 @@ new_tibble <- function(x, ..., nrow = NULL, class = NULL, subclass = NULL) {
   if (!is.null(attrs) && "names" %in% names(attrs)) {
     # The last one wins
     names <- attrs[[max(which(names(attrs) == "names"))]]
+    if (is_missing(names)) {
+      names <- ""
+    }
   } else {
     # `names()` also returns the dimnames of a one-dimensional list
     names <- attributes(x)[["names"]]
   }
-  if (length(x) > 0 && is.null(names)) {
+  if (length(x) == 0) {
+    names <- character()
+  } else if (is.null(names)) {
     abort_names_must_be_non_null()
   }
 
@@ -94,7 +99,7 @@ new_tibble <- function(x, ..., nrow = NULL, class = NULL, subclass = NULL) {
     abort("`class` must be NULL or a character vector", call = NULL)
   }
 
-  .Call(`tibble_new_tibble`, x, nrow, as.vector(class), attrs)
+  .Call(`tibble_new_tibble`, x, nrow, names, as.vector(class), attrs)
 }
 
 #' @description

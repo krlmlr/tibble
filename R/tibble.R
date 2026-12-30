@@ -187,8 +187,10 @@ tibble_row <- function(
     "universal_quiet"
   )
 ) {
-  # `quos()` is faster, but doesn't return columns named like its own arguments
-  if (any(names(substitute(list(...))) %in% enquos_args)) {
+  # `quos()` is faster, but doesn't return columns named like its own arguments.
+  # The names are looked up in rlang, because a later version may add arguments.
+  capture_args <- c(names(formals(quos)), names(formals(enquos)))
+  if (any(names(substitute(list(...))) %in% capture_args)) {
     xs <- enquos(...)
   } else {
     xs <- quos(...)
@@ -196,15 +198,6 @@ tibble_row <- function(
 
   tibble_quos(xs, .rows = 1, .name_repair = .name_repair, single_row = TRUE)
 }
-
-enquos_args <- c(
-  ".named",
-  ".ignore_empty",
-  ".ignore_null",
-  ".unquote_names",
-  ".homonyms",
-  ".check_assign"
-)
 
 #' Test if the object is a tibble
 #'

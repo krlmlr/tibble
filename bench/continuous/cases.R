@@ -38,6 +38,8 @@ mid_df <- data.frame(
   g = rep(c("u", "v", "w", "x"), 25)
 )
 mid <- as_tbl(mid_df)
+# As many rows as a tibble shows
+top_df <- mid_df[1:10, ]
 
 long_df <- data.frame(
   a = scramble(1e5),
@@ -70,13 +72,16 @@ m_dbl <- matrix(scramble(10000), 1000, 10, dimnames = list(NULL, LETTERS[1:10]))
 m_plain <- unname(m_dbl)
 m_int <- m_dbl
 storage.mode(m_int) <- "integer"
+m_lgl <- m_dbl > 5000
 m_chr <- m_dbl
 storage.mode(m_chr) <- "character"
+basis <- poly(1:100, 3)
 tab <- table(cyl = rep(4:6, 10), gear = rep(1:2, 15), am = rep(0:1, each = 15))
 monthly <- ts(matrix(scramble(240), 120, 2, dimnames = list(NULL, c("u", "v"))))
 rows_df <- data.frame(a = 1:32, b = scramble(32))
 rownames(rows_df) <- sprintf("row %d", 1:32)
-keyed <- as_tbl(data.frame(rowname = rownames(rows_df), b = scramble(32)))
+keyed_df <- data.frame(rowname = rownames(rows_df), b = scramble(32))
+keyed <- as_tbl(keyed_df)
 
 named <- setNames(scramble(100), sprintf("n%03d", 1:100))
 pairs_df <- data.frame(name = names(named), value = unname(named))
@@ -234,6 +239,12 @@ case(
 )
 case(
   "Coerce",
+  "as_tibble(): logical matrix, 1000 x 10",
+  as_tibble(m_lgl),
+  as.data.frame(m_lgl)
+)
+case(
+  "Coerce",
   "as_tibble(): character matrix, 1000 x 10",
   as_tibble(m_chr),
   as.data.frame(m_chr)
@@ -250,6 +261,8 @@ case(
   as_tibble(tab),
   as.data.frame(tab, stringsAsFactors = FALSE)
 )
+case("Coerce", "as_tibble(): poly", as_tibble(basis), as.data.frame(basis))
+case("Coerce", "as_tibble(): NULL", as_tibble(NULL), as.data.frame(NULL))
 case("Coerce", "as_tibble(): ts", as_tibble(monthly), as.data.frame(monthly))
 case(
   "Coerce",
@@ -308,6 +321,12 @@ case("Coerce", "is_tibble()", is_tibble(small), is.data.frame(small_df))
 case("Extract", "x$a", small$a, small_df$a)
 case("Extract", "x[[\"a\"]]", small[["a"]], small_df[["a"]])
 case("Extract", "x[[2]]", small[[2]], small_df[[2]])
+case(
+  "Extract",
+  "x[[fct]]",
+  small[[factor("b")]],
+  small_df[[as.character(factor("b"))]]
+)
 case("Extract", "x[[2, \"b\"]]", small[[2, "b"]], small_df[[2, "b"]])
 
 # Subsetting ---------------------------------------------------------------
@@ -760,7 +779,7 @@ case(
   "column_to_rownames()",
   column_to_rownames(keyed),
   {
-    x <- as.data.frame(keyed)
+    x <- keyed_df
     rownames(x) <- x$rowname
     x$rowname <- NULL
     x
@@ -826,7 +845,7 @@ case(
 # Display ------------------------------------------------------------------
 case("Display", "tbl_sum()", tbl_sum(small))
 # An end-to-end figure: nearly all of this time is spent in pillar.
-case("Display", "format() (mostly pillar)", format(mid), format(mid_df))
+case("Display", "format() (mostly pillar)", format(mid), format(top_df))
 case("Display", "str()", capture.output(str(small)), {
   capture.output(str(small_df))
 })
@@ -878,6 +897,22 @@ compile <- function(body, args = NULL) {
   compiler::cmpfun(as.function(c(args, body), envir = globalenv()))
 }
 
+# Leaves the process with a heap that has been through several garbage collections,
+# as in a session that runs for a while.
+# In a new process, an allocation gets memory that the system still has to provide,
+# and that takes longer than the allocation itself.
+use_heap <- function() {
+  # Large vectors, 600 MB in total, and small ones, which R keeps in pages of its own.
+  # Each loop triggers about ten collections, see `gcinfo()`, and both together take less than a second.
+  for (i in 1:20000) {
+    numeric(4000)
+  }
+  for (i in 1:5e5) {
+    numeric(1)
+  }
+  invisible(gc())
+}
+
 # Seconds for a batch of calls
 time_batch <- function(f, reps) {
   start <- Sys.time()
@@ -905,9 +940,20 @@ prepare_case <- function(name, side, target, reps = NULL) {
   if (!is.null(reps)) {
     return(reps)
   }
+  # On a busy machine, one batch can take several times longer than the next,
+  # so a batch is long enough only if the shortest of three is.
   reps <- 1L
-  while ((t <- time_batch(f, reps)) < target) {
-    reps <- as.integer(ceiling(reps * min(50, 1.1 * target / max(t, 1e-6))))
+  for (step in 1:30) {
+    t <- time_batch(f, reps)
+    if (t >= target) {
+      t <- min(t, time_batch(f, reps), time_batch(f, reps))
+    }
+    if (t >= target) {
+      break
+    }
+    # A coarse clock can show no time at all, which says little about the number of calls that is missing.
+    factor <- if (t > 0) min(50, 1.1 * target / t) else 4
+    reps <- as.integer(min(1e7, ceiling(reps * factor)))
   }
   reps
 }
