@@ -147,6 +147,40 @@ test_that("rownames_to_column() and rowid_to_column() reject bad names", {
   expect_error(rowid_to_column(dup), class = "lifecycle_error_deprecated")
 })
 
+test_that("rownames_to_column() and rowid_to_column() keep the order of attributes", {
+  with_attributes <- function(...) {
+    out <- list(a = 1:2)
+    attributes(out) <- list(names = "a", row.names = 1:2, ...)
+    out
+  }
+  df_before <- with_attributes(foo = "x", class = "data.frame")
+  df_after <- with_attributes(class = "data.frame", foo = "x")
+  tbl_before <- with_attributes(foo = "x", class = tibble_class)
+  tbl_after <- with_attributes(class = tibble_class, foo = "x")
+
+  class_first <- c("names", "row.names", "class", "foo")
+  class_last <- c("names", "row.names", "foo", "class")
+
+  expect_identical(
+    names(attributes(rownames_to_column(df_before))),
+    class_first
+  )
+  expect_identical(names(attributes(rownames_to_column(df_after))), class_first)
+  expect_identical(
+    names(attributes(rownames_to_column(tbl_before))),
+    class_last
+  )
+  expect_identical(
+    names(attributes(rownames_to_column(tbl_after))),
+    class_first
+  )
+
+  expect_identical(names(attributes(rowid_to_column(df_before))), class_first)
+  expect_identical(names(attributes(rowid_to_column(df_after))), class_first)
+  expect_identical(names(attributes(rowid_to_column(tbl_before))), class_last)
+  expect_identical(names(attributes(rowid_to_column(tbl_after))), class_first)
+})
+
 test_that("output test", {
   expect_snapshot(error = TRUE, {
     rownames_to_column(mtcars, "cyl")
