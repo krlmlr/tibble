@@ -108,23 +108,46 @@ tbl_subassign <- function(
 }
 
 # Shortcut for `tbl_subassign()`: replaces, adds or removes one column by name.
-# The caller must check `value` with `is_simple_column()`
-# and `name` with `is_string()`, which also excludes `NA`.
-tbl_set_col <- function(x, name, value) {
-  nrow <- fast_nrow(x)
+# The caller must check `name` with `is_string()`, which also excludes `NA`.
+# `size` is the result of `simple_column_size(value)`, it must be 1 or `nrow`.
+# Columns are looked up in `target`,
+# which matters for subclasses with a `names()` method.
+tbl_set_col <- function(
+  x,
+  name,
+  value,
+  size,
+  nrow,
+  value_arg,
+  target = xo,
+  call = caller_env()
+) {
   xo <- unclass(x)
 
-  # All other values have the right size already
-  if (nrow != 1L && length(value) == 1L) {
-    value <- vec_recycle(value, nrow)
+  j <- match(name, names(target))
+  new <- is.na(j)
+  if (new) {
+    j <- length(target) + 1L
   }
 
-  j <- match(name, names(xo))
+  if (size != nrow) {
+    if (is.atomic(value) || is.null(attributes(value))) {
+      value <- vec_recycle(value, nrow)
+    } else {
+      # Can fail, for example for corrupt data frames
+      value <- vectbl_recycle_rhs_rows(
+        list(value),
+        nrow,
+        i_arg = NULL,
+        value_arg,
+        call
+      )[[1]]
+    }
+  }
 
   # Grow and remove in the same way as `tbl_subassign_col()`,
   # to keep the order of the attributes, which matters for hashes
-  if (is.na(j)) {
-    j <- length(xo) + 1L
+  if (new) {
     length(xo) <- j
     names(xo)[j] <- name
   }
@@ -140,16 +163,18 @@ tbl_set_col <- function(x, name, value) {
   vectbl_restore(xo, x)
 }
 
-# Is this `NULL` or a vector that can be assigned as is or after recycling?
+# Size of a vector, `nrow` for `NULL`, -1 for everything that isn't a vector.
 # The first checks avoid the cost of calling vctrs for the simplest vectors.
-is_simple_column <- function(x, nrow) {
+simple_column_size <- function(x, nrow) {
   # `is.atomic(NULL)` depends on the version of R
   if (is.null(x)) {
-    TRUE
+    nrow
   } else if (is_bare_vector(x)) {
-    length(x) == nrow || length(x) == 1L
+    length(x)
+  } else if (vec_is(x)) {
+    vec_size(x)
   } else {
-    vec_is(x) && vec_size(x) == nrow
+    -1L
   }
 }
 
