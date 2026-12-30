@@ -1,6 +1,7 @@
 #' Main function for subset assignment
 #'
-#' Powers $<-, [[<- and [<- for tibbles.
+#' Powers [[<- and [<- for tibbles.
+#' `$<-`, and `[[<-` for a column given by name, use `tbl_set_col()`.
 #'
 #' @param x A tibble.
 #' @param i An integer vector, or `NULL` to replace all rows.
@@ -107,7 +108,7 @@ tbl_subassign <- function(
   vectbl_restore(xo, x)
 }
 
-# Shortcut for `tbl_subassign()`: replaces, adds or removes one column by name.
+# Same as `tbl_subassign()` for one column by name: replaces, adds or removes it.
 # The caller must check `name` with `is_string()`, which also excludes `NA`.
 # Columns are looked up in `target`,
 # which matters for subclasses with a `names()` method.

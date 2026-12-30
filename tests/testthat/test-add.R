@@ -168,6 +168,33 @@ test_that("add_row() reports each unknown variable once, in order", {
   )
 })
 
+test_that("add_row() keeps the order of attributes", {
+  with_attributes <- function(...) {
+    out <- list(a = 1:2)
+    attributes(out) <- list(names = "a", row.names = 1:2, ...)
+    out
+  }
+  df_before <- with_attributes(foo = "x", class = "data.frame")
+  df_after <- with_attributes(class = "data.frame", foo = "x")
+  tbl_before <- with_attributes(foo = "x", class = tibble_class)
+  tbl_after <- with_attributes(class = tibble_class, foo = "x")
+
+  # vctrs decides about the position of the row names
+  expect_class_first <- function(x) {
+    expect_identical(
+      intersect(names(attributes(x)), c("class", "foo")),
+      c("class", "foo")
+    )
+  }
+
+  expect_class_first(add_row(df_before, a = 3L))
+  expect_class_first(add_row(df_after, a = 3L))
+  expect_class_first(add_row(tbl_before, a = 3L))
+  expect_class_first(add_row(tbl_after, a = 3L))
+  expect_class_first(add_row(df_before, a = 3L, .before = 1))
+  expect_class_first(add_row(tbl_before, a = 3L, .before = 1))
+})
+
 # add_column ------------------------------------------------------------
 
 test_that("can add new column", {
@@ -453,6 +480,43 @@ test_that("add_column() keeps and recycles data frames, matrices and lists", {
   expect_identical(
     add_column(df[0, ], m = matrix(1:2, 1)),
     tibble(a = integer(), m = matrix(integer(), 0, 2))
+  )
+})
+
+test_that("add_column() keeps the order of attributes", {
+  with_attributes <- function(...) {
+    out <- list(a = 1:2)
+    attributes(out) <- list(names = "a", row.names = 1:2, ...)
+    out
+  }
+  df_before <- with_attributes(foo = "x", class = "data.frame")
+  df_after <- with_attributes(class = "data.frame", foo = "x")
+  tbl_before <- with_attributes(foo = "x", class = tibble_class)
+  tbl_after <- with_attributes(class = tibble_class, foo = "x")
+
+  class_first <- c("names", "row.names", "class", "foo")
+  class_last <- c("names", "row.names", "foo", "class")
+
+  expect_identical(names(attributes(add_column(df_before, b = 1))), class_first)
+  expect_identical(names(attributes(add_column(df_after, b = 1))), class_first)
+  expect_identical(names(attributes(add_column(tbl_before, b = 1))), class_last)
+  expect_identical(names(attributes(add_column(tbl_after, b = 1))), class_first)
+
+  expect_identical(
+    names(attributes(add_column(df_before, b = 1:2, .before = 1))),
+    class_first
+  )
+  expect_identical(
+    names(attributes(add_column(df_after, b = 1:2, .before = 1))),
+    class_first
+  )
+  expect_identical(
+    names(attributes(add_column(tbl_before, b = 1:2, .before = 1))),
+    class_last
+  )
+  expect_identical(
+    names(attributes(add_column(tbl_after, b = 1:2, .before = 1))),
+    class_first
   )
 })
 
