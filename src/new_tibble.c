@@ -6,7 +6,8 @@ static SEXP copy_list(SEXP x) {
 #if R_VERSION < R_Version(4, 0, 0)
   // Without reference counting, the elements must be marked as shared.
   // This is a side effect of the copy, which is not used otherwise.
-  // `MARK_NOT_MUTABLE()` is a function only since R 3.6.0, and not usable in every version before.
+  // `MARK_NOT_MUTABLE()` is a function only since R 3.6.0, and not usable in
+  // every version before.
   Rf_shallow_duplicate(x);
 #endif
 
@@ -110,7 +111,8 @@ SEXP tibble_new_tibble(SEXP x, SEXP nrow, SEXP names, SEXP class_, SEXP attrs) {
       attr_x = value;
     } else if (tag == R_ClassSymbol && value != R_NilValue) {
       // Only possible by splicing
-      Rf_error("formal argument \"class\" matched by multiple actual arguments"
+      Rf_error(
+        "formal argument \"class\" matched by multiple actual arguments"
       );
     } else {
       Rf_setAttrib(out, tag, value);
