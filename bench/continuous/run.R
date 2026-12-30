@@ -13,9 +13,17 @@ if (is.na(rounds) || rounds < 1) {
   stop("The number of rounds must be a positive integer")
 }
 dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
+outdir <- normalizePath(outdir, "/")
+# So that a run that is stopped does not leave the report of an earlier one
+unlink(file.path(
+  outdir,
+  c("raw.csv", "env.txt", "summary.csv", "summary.md", "workers.log")
+))
 refs <- read.csv(file.path(args[[2]], "refs.csv"))
 self <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
 cases_file <- file.path(dirname(normalizePath(self, "/")), "cases.R")
+# Away from the .Rprofile of the repository, which the processes would read
+setwd(tempdir())
 
 # A change is marked if its ratio is beyond the threshold in either direction,
 # and if the confidence interval over the rounds excludes 1.
@@ -56,33 +64,66 @@ options(socketOptions = "no-delay")
 # The data frames need a process of their own:
 # a process that has just run is faster, which would favor the ref that also ran them.
 base_r <- if ("head" %in% labels) "data.frame"
-processes <- data.frame(
-  label = c(labels, base_r),
-  lib = c(refs$lib, refs$lib[labels == "head"])
-)
+
+# On Linux, the memory that a garbage collection frees goes back to the system or not,
+# depending on where it lies, which doubles the cost of an allocation in some processes.
+Sys.setenv(MALLOC_TRIM_THRESHOLD_ = 2^30)
+
 start <- function() {
+  names <- c(labels, base_r)
   workers <- parallel::makePSOCKcluster(
-    nrow(processes),
+    length(names),
     rscript_args = c("-e", shQuote("options(socketOptions = 'no-delay')")),
     outfile = file.path(outdir, "workers.log"),
     timeout = limit
   )
-  names(workers) <- processes$label
-  pids <- parallel::clusterCall(workers, Sys.getpid)
-  for (i in seq_along(workers)) {
-    parallel::clusterCall(
-      workers[i],
-      function(lib, file) {
-        library(tibble, lib.loc = lib)
-        stopifnot(dirname(getNamespaceInfo("tibble", "path")) == lib)
-        source(file, local = globalenv())
+  names(workers) <- names
+  pids <- unlist(parallel::clusterCall(workers, Sys.getpid))
+  cluster <- list(workers = workers, pids = pids)
+  for (name in names) {
+    ref <- if (identical(name, base_r)) "head" else name
+    failure <- tryCatch(
+      {
+        parallel::clusterCall(
+          workers[name],
+          function(lib, file) {
+            library(tibble, lib.loc = lib)
+            stopifnot(dirname(getNamespaceInfo("tibble", "path")) == lib)
+            source(file, local = globalenv())
+            use_heap()
+            NULL
+          },
+          refs$lib[refs$label == ref],
+          cases_file
+        )
         NULL
       },
-      processes$lib[[i]],
-      cases_file
+      error = conditionMessage
     )
+    if (!is.null(failure)) {
+      stop_workers(cluster)
+      report_problem(sprintf("%s does not load (%s)", ref, failure))
+      return(start_without(ref))
+    }
   }
-  list(workers = workers, pids = unlist(pids))
+  cluster
+}
+# A ref that does not load must not cost the numbers of the others.
+start_without <- function(ref) {
+  refs <<- refs[refs$label != ref, ]
+  labels <<- refs$label
+  if (ref == "head") {
+    base_r <<- NULL
+  }
+  if (!length(labels)) {
+    give_up("No ref loads")
+  }
+  start()
+}
+report_problem <- function(problem) {
+  message(problem)
+  problems <<- c(problems, problem)
+  fatal <<- TRUE
 }
 stop_workers <- function(cluster) {
   # A process that hangs does not listen, and one that died is gone.
@@ -165,10 +206,8 @@ run_case <- function(cluster, name, round) {
 run_result <- function(cluster, name) {
   for (label in labels) {
     x <- ask(cluster, label, "case_result", name)
-    # An error is known from the timings.
-    if (is.null(x$error)) {
-      results[[label]][[name]] <<- x$value
-    }
+    # Wrapped, because a list drops an element that is NULL
+    results[[label]][name] <<- list(x)
   }
 }
 
@@ -199,9 +238,7 @@ for (round in seq_len(rounds)) {
         name,
         conditionMessage(cnd)
       )
-      message(problem)
-      problems <<- c(problems, problem)
-      fatal <<- TRUE
+      report_problem(problem)
       # Not run again, because waiting for it in each round could take too long
       cases[[name]] <<- NULL
       stop_workers(cluster)
@@ -213,6 +250,11 @@ for (round in seq_len(rounds)) {
     rows <- attempt(name, run_case(cluster, name, round))
     parts <- c(parts, list(rows))
   }
+  # After each round, so that a run that is stopped keeps its data
+  raw <- do.call(rbind, parts)
+  if (!is.null(raw)) {
+    write.csv(raw, file.path(outdir, "raw.csv"), row.names = FALSE)
+  }
   if (round == 1) {
     for (name in names(cases)) {
       attempt(name, run_result(cluster, name))
@@ -222,11 +264,9 @@ for (round in seq_len(rounds)) {
   took <- as.numeric(Sys.time() - started, units = "secs")
   cat(sprintf("Round %d of %d: %.0f s\n", round, rounds, took))
 }
-raw <- do.call(rbind, parts)
 if (is.null(raw)) {
   give_up("No case finished")
 }
-write.csv(raw, file.path(outdir, "raw.csv"), row.names = FALSE)
 
 # Environment --------------------------------------------------------------
 cpu <- switch(
@@ -454,8 +494,12 @@ for (label in intersect(against, names(results))) {
   for (case in intersect(names(results$head), names(results[[label]]))) {
     x <- results[[label]][[case]]
     y <- results$head[[case]]
+    # Listed as an error instead
+    if (!is.null(x$error) || !is.null(y$error)) {
+      next
+    }
     if (!identical(x, y)) {
-      why <- first_difference(x, y)
+      why <- first_difference(x$value, y$value)
       differences <- c(
         differences,
         sprintf("- %s, head and %s: %s", code(case), label, why)
@@ -473,7 +517,17 @@ if (length(against)) {
   )
 }
 
-bad <- unique(raw[raw$error != "", c("case", "label", "error")])
+bad <- raw[raw$error != "", c("case", "label", "error")]
+for (label in names(results)) {
+  for (case in names(results[[label]])) {
+    error <- results[[label]][[case]]$error
+    if (!is.null(error) && !any(bad$case == case & bad$label == label)) {
+      error <- paste("when its output was saved:", error)
+      bad <- rbind(bad, data.frame(case, label, error))
+    }
+  }
+}
+bad <- unique(bad)
 md <- c(md, "### Errors", "")
 md <- c(
   md,

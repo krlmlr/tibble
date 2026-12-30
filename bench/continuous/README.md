@@ -22,6 +22,7 @@ Rscript bench/continuous/install.R /tmp/libs HEAD main && Rscript bench/continuo
 The report is `/tmp/bench/summary.md`.
 Only what is committed counts, and any commit, branch or tag can stand in for `HEAD` and `main`.
 Like in the workflow, the second one stands for its merge base with the first one.
+It is looked up at `origin` first, because a local copy of it can be out of date.
 Nothing beyond base R and the packages that tibble imports is needed.
 
 Set `BENCH_ONLY` to a regular expression to run only the cases with a matching name.
@@ -34,11 +35,19 @@ With two refs, a round takes about half a minute.
   The speed of a shared machine changes all the time, and this way the changes affect all refs alike.
 - A ratio is formed from neighboring batches, with their median taken in each round.
   The report shows the geometric mean over the rounds with a 99% confidence interval, above 1 is slower.
+- Each process first fills its heap and has it collected several times, as in a session that has run for a while.
+  Otherwise memory that is new to the process makes every allocation look more expensive than it is.
+  What remains is that the timings of a case cover a few hundredths of a second in each round.
+  They include few garbage collections, and the median leaves out a batch that is hit by one,
+  so the cost of collecting much garbage is understated.
+  On Linux, the processes also keep freed memory instead of returning it to the system, which sessions do by default.
+  To judge a change that is about allocations, measure it in a long run as well.
 - A change is marked if the interval excludes 1 and the ratio is beyond 5%.
   Comparing a commit with itself marks one or two of more than a hundred cases, so a single mark can be chance.
   A mark on more than one platform, or one that a second run repeats, is a better sign.
 - With fewer rounds the intervals become much wider, and only large changes are marked.
 - "data.frame" is base R doing the same work on a data frame, where there is such a call.
+- The C code is compiled with the default flags of R, not with those for debugging that the `.Rprofile` of the repository sets.
 - "Different output" lists the cases that return something else on `head` than on the other refs.
   It ignores what always varies, such as environments and the trace of an error.
 

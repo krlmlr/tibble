@@ -24,16 +24,18 @@ git <- function(...) {
   if (is.null(attr(out, "status"))) out else character()
 }
 
-resolve <- function(ref) {
+resolve <- function(ref, prefer_origin = FALSE) {
   if (startsWith(ref, "-")) {
     stop("Not a ref: ", ref)
   }
-  # A local branch can lag behind its remote, and a checkout in CI has none.
-  # `HEAD` is left out because `origin/HEAD` is the default branch.
-  candidates <- c(
-    if (!grepl("^HEAD\\b", ref)) paste0("refs/remotes/origin/", ref),
-    ref
-  )
+  candidates <- ref
+  # `origin/HEAD` is the default branch, and not what `HEAD` means.
+  if (!grepl("^HEAD\\b", ref)) {
+    candidates <- c(candidates, paste0("refs/remotes/origin/", ref))
+  }
+  if (prefer_origin) {
+    candidates <- rev(candidates)
+  }
   for (x in candidates) {
     sha <- git("rev-parse", "--verify", "--quiet", paste0(x, "^{commit}"))
     if (length(sha)) {
@@ -43,7 +45,8 @@ resolve <- function(ref) {
   stop("Unknown ref: ", ref)
 }
 merge_base <- function(head, ref) {
-  sha <- git("merge-base", head, resolve(ref))
+  # A local copy of the branch to compare with can lag behind its remote.
+  sha <- git("merge-base", head, resolve(ref, prefer_origin = TRUE))
   if (!length(sha)) {
     stop("No common ancestor with ", ref)
   }
@@ -60,6 +63,11 @@ sha <- c(
 if (sha[["main"]] == sha[["base"]]) {
   sha <- sha[c("head", "base")]
 }
+
+# The .Rprofile of the repository asks for C code without optimization.
+# This process has read it already, and R CMD INSTALL reads it if it starts there.
+Sys.unsetenv("R_MAKEVARS_USER")
+setwd(tempdir())
 
 install <- function(label) {
   cat("::group::Install ", label, " (", sha[[label]], ")\n", sep = "")
