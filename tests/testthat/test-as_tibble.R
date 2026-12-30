@@ -442,6 +442,37 @@ test_that("as_tibble() supports any name in `rownames =` that isn't empty", {
   })
 })
 
+test_that("as_tibble() keeps the order of attributes with `rownames =`", {
+  with_attributes <- function(...) {
+    out <- list(a = 1:2)
+    attributes(out) <- list(names = "a", row.names = 1:2, ...)
+    out
+  }
+  df_before <- with_attributes(foo = "x", class = "data.frame")
+  df_after <- with_attributes(class = "data.frame", foo = "x")
+  tbl_before <- with_attributes(foo = "x", class = tibble_class)
+  tbl_after <- with_attributes(class = tibble_class, foo = "x")
+
+  class_last <- c("names", "row.names", "foo", "class")
+
+  expect_identical(
+    names(attributes(as_tibble(df_before, rownames = "id"))),
+    class_last
+  )
+  expect_identical(
+    names(attributes(as_tibble(df_after, rownames = "id"))),
+    class_last
+  )
+  expect_identical(
+    names(attributes(as_tibble(tbl_before, rownames = "id"))),
+    class_last
+  )
+  expect_identical(
+    names(attributes(as_tibble(tbl_after, rownames = "id"))),
+    class_last
+  )
+})
+
 test_that("as_tibble() checks the size with `rownames =` and `.rows =`", {
   no_cols <- data.frame(row.names = c("x", "y", "z"))
   expect_error(
