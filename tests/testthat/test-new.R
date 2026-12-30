@@ -152,6 +152,16 @@ test_that("new_tibble() with names in `...`", {
   expect_error(new_tibble(x, names = c("a", "b", "c")), "names")
 })
 
+test_that("new_tibble() with empty arguments in `...`", {
+  x <- list(a = 1, b = 2)
+
+  expect_named(new_tibble(x, names = ), c("", NA))
+  expect_identical(new_tibble(list(), names = ), new_tibble(list()))
+  expect_identical(new_tibble(x, , foo = 1), new_tibble(x, foo = 1))
+  expect_error(new_tibble(x, n = ), "is missing, with no default")
+  expect_identical(new_tibble(x, n = , n = 1), new_tibble(x, n = 1))
+})
+
 test_that("new_tibble() doesn't match attribute names partially", {
   tbl <- new_tibble(
     list(a = 1),
@@ -264,8 +274,13 @@ test_that("new_tibble() has a stable order of attributes", {
   x <- structure(list(1), k = 1, names = "a", n = 2, l = 3)
   tbl <- new_tibble(x, names = "b", m = 4, k = 5)
 
-  others <- setdiff(names(attributes(tbl)), "row.names")
-  expect_identical(others, c("k", "l", "m", "names", "class", "n"))
+  # Same as `vctrs::new_data_frame()`
+  if (getRversion() >= "4.6.0") {
+    order <- c("k", "l", "m", "names", "row.names", "class", "n")
+  } else {
+    order <- c("row.names", "k", "l", "m", "names", "class", "n")
+  }
+  expect_named(attributes(tbl), order)
 })
 
 test_that("new_tibble() doesn't modify its input", {
