@@ -109,20 +109,20 @@ tbl_subassign <- function(
 
 # Shortcut for `tbl_subassign()`: replaces, adds or removes one column by name.
 # The caller must check `name` with `is_string()`, which also excludes `NA`.
-# `size` is the result of `simple_column_size(value)`, it must be 1 or `nrow`.
 # Columns are looked up in `target`,
 # which matters for subclasses with a `names()` method.
 tbl_set_col <- function(
   x,
   name,
   value,
-  size,
-  nrow,
   value_arg,
   target = xo,
   call = caller_env()
 ) {
+  # Evaluate `x` before `value`, and `value` before `name`
+  nrow <- fast_nrow(x)
   xo <- unclass(x)
+  force(value)
 
   j <- match(name, names(target))
   new <- is.na(j)
@@ -130,20 +130,7 @@ tbl_set_col <- function(
     j <- length(target) + 1L
   }
 
-  if (size != nrow) {
-    if (is.atomic(value) || is.null(attributes(value))) {
-      value <- vec_recycle(value, nrow)
-    } else {
-      # Can fail, for example for corrupt data frames
-      value <- vectbl_recycle_rhs_rows(
-        list(value),
-        nrow,
-        i_arg = NULL,
-        value_arg,
-        call
-      )[[1]]
-    }
-  }
+  value <- vectbl_recycle_col(value, xo, value_arg, call)
 
   # Grow and remove in the same way as `tbl_subassign_col()`,
   # to keep the order of the attributes, which matters for hashes
@@ -163,23 +150,39 @@ tbl_set_col <- function(
   vectbl_restore(xo, x)
 }
 
-# Size of a vector, `nrow` for `NULL`, -1 for everything that isn't a vector.
-# The first checks avoid the cost of calling vctrs for the simplest vectors.
-simple_column_size <- function(x, nrow) {
-  # `is.atomic(NULL)` depends on the version of R
-  if (is.null(x)) {
-    nrow
-  } else if (is_bare_vector(x)) {
-    length(x)
-  } else if (vec_is(x)) {
-    vec_size(x)
-  } else {
-    -1L
+# The first checks avoid the cost of the condition handlers and of calling vctrs.
+# They must not call vctrs for classed values,
+# because each call can run a slow `vec_proxy()` method.
+vectbl_recycle_col <- function(value, xo, value_arg, call) {
+  if (is.null(value)) {
+    return(NULL)
   }
+
+  if (is_plain_vector(value)) {
+    nrow <- fast_nrow(xo)
+    size <- length(value)
+    if (size == nrow) {
+      return(value)
+    } else if (size == 1L) {
+      return(vec_recycle(value, nrow))
+    }
+  }
+
+  # Same call as in `tbl_subassign()`, it is part of the parent error
+  value <- list(value)
+  value <- vectbl_recycle_rhs_rows(
+    value,
+    fast_nrow(xo),
+    i_arg = NULL,
+    value_arg,
+    call
+  )
+  value[[1]]
 }
 
-is_bare_vector <- function(x) {
-  is.atomic(x) && is.null(attributes(x))
+# Is this an atomic vector or a list without any attributes?
+is_plain_vector <- function(x) {
+  (is.atomic(x) || typeof(x) == "list") && is.null(attributes(x))
 }
 
 vectbl_recycle_rhs_rows <- function(value, nrow, i_arg, value_arg, call) {
