@@ -1031,6 +1031,37 @@ test_that("$<- and [[<- don't use the length() method of the value", {
   }
 })
 
+test_that("$<- and [[<- call vec_proxy() no more often than needed", {
+  calls <- 0L
+  registerS3method(
+    "vec_proxy",
+    "tibble_test_count_proxy",
+    function(x, ...) {
+      calls <<- calls + 1L
+      unclass(x)
+    },
+    envir = asNamespace("vctrs")
+  )
+  count_calls <- function(expr) {
+    calls <<- 0L
+    force(expr)
+    calls
+  }
+
+  for (n in c(1L, 3L)) {
+    value <- structure(seq_len(n), class = "tibble_test_count_proxy")
+    df <- tibble(a = 1:3)
+
+    # The number of calls depends on the version of vctrs
+    expected <- count_calls(vctrs::vec_recycle(value, 3L))
+
+    expect_identical(count_calls(df$a <- value), expected)
+    expect_identical(count_calls(df$b <- value), expected)
+    expect_identical(count_calls(df[["a"]] <- value), expected)
+    expect_identical(count_calls(df[["c"]] <- value), expected)
+  }
+})
+
 test_that("[[<- uses the names() method of a subclass", {
   registerS3method(
     "names",
