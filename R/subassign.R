@@ -1,29 +1,7 @@
 #' @rdname subsetting
 #' @export
 `$<-.tbl_df` <- function(x, name, value) {
-  # Evaluate `x` before `value`
-  nrow <- fast_nrow(x)
-  size <- simple_column_size(value, nrow)
-  if (size == nrow || size == 1L) {
-    return(tbl_set_col(
-      x,
-      as_string(name),
-      value,
-      size,
-      nrow,
-      value_arg = substitute(value)
-    ))
-  }
-
-  tbl_subassign(
-    x,
-    i = NULL,
-    as_string(name),
-    list(value),
-    i_arg = NULL,
-    j_arg = name,
-    value_arg = substitute(value)
-  )
+  tbl_set_col(x, as_string(name), value, value_arg = substitute(value))
 }
 
 #' @rdname subsetting
@@ -56,13 +34,8 @@
     j <- vectbl_as_col_subscript2(j, j_arg, assign = TRUE)
   }
 
-  if (is.null(i) && is_bare_vector(j) && is_string(j)) {
-    # Evaluate `x` before `value`
-    nrow <- fast_nrow(x)
-    size <- simple_column_size(value, nrow)
-    if (size == nrow || size == 1L) {
-      return(tbl_set_col(x, j, value, size, nrow, value_arg, target = x))
-    }
+  if (is.null(i) && is_plain_vector(j) && is_string(j)) {
+    return(tbl_set_col(x, j, value, value_arg, target = x))
   }
 
   # Side effect: check scalar
