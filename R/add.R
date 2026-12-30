@@ -197,6 +197,11 @@ insert_columns <- function(data, cols, pos, .name_repair, call = caller_env()) {
   out <- c(xo[seq_len(pos)], unclass(cols), xo[seq2(pos + 1L, length(xo))])
   out <- set_repaired_names(out, repair_hint = TRUE, .name_repair, call = call)
   attr(out, "row.names") <- .set_row_names(fast_nrow(data))
+  if (identical(oldClass(data), "data.frame")) {
+    # `[.data.frame` puts the class before the other attributes,
+    # and their order affects `identical(attrib.as.set = FALSE)` and hashes.
+    class(out) <- "data.frame"
+  }
   vectbl_restore(out, data)
 }
 
