@@ -1903,6 +1903,8 @@ test_that("[<- keeps results and errors for unusual columns among many", {
   df$b <- structure(1:2, levels = 1:2, class = "factor")
   value[[2]] <- df$b[1]
   expect_error(df[1, ] <- value, "corrupt factor")
+  value[[2]] <- NA
+  expect_error(df[1, ] <- value, "corrupt factor")
 })
 
 test_that("[<- keeps the row names of long tibbles with many columns", {
