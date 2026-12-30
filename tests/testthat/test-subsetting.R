@@ -1924,3 +1924,79 @@ test_that("[[ fails for a matrix as column subscript", {
   expect_identical(tbl[[c(name = "a")]], 1:2)
   expect_identical(tbl[[c(name = 2)]], 3:4)
 })
+
+# Errors in the shortcut are silent, the loop would give the same result
+test_that("tbl_subassign_row_all() assigns by position for all basic types", {
+  x <- list(
+    lgl = c(TRUE, FALSE, NA),
+    int = 1:3,
+    dbl = c(0.5, 1.5, 2.5),
+    cpl = 1:3 + 1i,
+    chr = letters[1:3],
+    raw = as.raw(1:3),
+    fct = factor(c("a", "b", "a")),
+    date = as.Date("2020-01-01") + 0:2,
+    dttm = as.POSIXct("2020-01-01", tz = "UTC") + 0:2,
+    mat = matrix(1:6, ncol = 2),
+    int2 = 4:6,
+    int3 = 7:9
+  )
+  value <- map(x, vec_slice, 3:2)
+  expected <- unname(map(x, vec_slice, c(3L, 2L, 2L)))
+
+  x_names <- c("a", "a", NA, "", letters[5:10], "k", "l")
+  value_names <- list(
+    names(x),
+    x_names,
+    # Integer columns swapped, assigning by name would succeed
+    c(x_names[1:10], "l", "k"),
+    rep("", 12),
+    rep(NA_character_, 12),
+    NULL
+  )
+
+  for (nms in list(names(x), x_names)) {
+    for (value_nms in value_names) {
+      names(x) <- nms
+      attr(x, "row.names") <- .set_row_names(3L)
+      names(value) <- value_nms
+
+      out <- tbl_subassign_row_all(x, c(1L, 3L), value)
+      expect_false(is.null(out))
+      expect_identical(map(seq_along(out), function(j) out[[j]]), expected)
+      expect_identical(attributes(out), attributes(x))
+    }
+  }
+})
+
+test_that("tbl_subassign_row_all() returns NULL if the loop must run", {
+  x <- set_names(rep(list(1:3), 12), letters[1:12])
+  value <- as.list(1:12)
+  assign_with <- function(x_col, value_col, i = 1L) {
+    x[[2]] <- x_col
+    value[[2]] <- value_col
+    tbl_subassign_row_all(x, i, value)
+  }
+  expect_false(is.null(assign_with(1:3, 4L)))
+
+  # Types with methods
+  expect_null(assign_with(list(1, 2, 3), list(4)))
+  expect_null(assign_with(tibble(a = 1:3), tibble(a = 4L)))
+  expect_null(assign_with(factor(1:3, ordered = TRUE), NA))
+  expect_null(assign_with(structure(1:3, class = "foo"), 4L))
+  expect_null(assign_with(1:3, structure(4L, class = "foo")))
+  expect_null(assign_with(structure(1:3, dim = 3L, class = "Date"), NA))
+  expect_null(assign_with(structure(1:3, levels = 1:3, class = "factor"), NA))
+
+  # Change of the type
+  expect_null(assign_with(NA[c(1, 1, 1)], 4L))
+
+  # Different sizes
+  expect_null(assign_with(1:3, 4:5, i = 1:2))
+  expect_null(assign_with(1:2, 4L))
+
+  # Errors
+  expect_null(assign_with(1:3, "a"))
+  expect_null(assign_with(1:3, 1.5))
+  expect_null(assign_with(1:3, 4L, i = 4L))
+})
