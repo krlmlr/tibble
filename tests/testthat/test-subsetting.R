@@ -1638,3 +1638,13 @@ test_that("[<- and [[<- mention the assignment for bad subscripts", {
   df[c(FALSE, TRUE)] <- 0L
   expect_identical(df$b, rep(0L, 3))
 })
+
+test_that("[[ fails for a matrix as column subscript", {
+  tbl <- tibble(a = 1:2, b = 3:4)
+
+  expect_error(tbl[[matrix("a")]], class = "lifecycle_error_deprecated")
+  expect_error(tbl[[matrix(1L)]], class = "lifecycle_error_deprecated")
+  expect_error(tbl[[matrix(1)]], class = "lifecycle_error_deprecated")
+  expect_identical(tbl[[c(name = "a")]], 1:2)
+  expect_identical(tbl[[c(name = 2)]], 3:4)
+})
