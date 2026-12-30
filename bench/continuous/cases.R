@@ -902,12 +902,13 @@ compile <- function(body, args = NULL) {
 # In a new process, an allocation gets memory that the system still has to provide,
 # and that takes longer than the allocation itself.
 use_heap <- function() {
-  # Large vectors, 600 MB in total, and small ones
+  # Large vectors, 600 MB in total, and small ones, which R keeps in pages of its own.
+  # Each loop triggers about ten collections, see `gcinfo()`, and both together take less than a second.
   for (i in 1:20000) {
     numeric(4000)
   }
-  for (i in 1:3e6) {
-    i + 0.5
+  for (i in 1:5e5) {
+    numeric(1)
   }
   invisible(gc())
 }
@@ -939,13 +940,22 @@ prepare_case <- function(name, side, target, reps = NULL) {
   if (!is.null(reps)) {
     return(reps)
   }
+  # On a busy machine, one batch can take several times longer than the next,
+  # so a batch is long enough only if the shortest of three is.
   reps <- 1L
-  while ((t <- time_batch(f, reps)) < target) {
-    reps <- as.integer(ceiling(reps * min(50, 1.1 * target / max(t, 1e-6))))
+  for (step in 1:30) {
+    t <- time_batch(f, reps)
+    if (t >= target) {
+      t <- min(t, time_batch(f, reps), time_batch(f, reps))
+    }
+    if (t >= target) {
+      break
+    }
+    # A coarse clock can show no time at all, which says little about the number of calls that is missing.
+    factor <- if (t > 0) min(50, 1.1 * target / t) else 4
+    reps <- as.integer(min(1e7, ceiling(reps * factor)))
   }
-  # On a busy machine, one batch can take several times longer than the next.
-  t <- min(t, time_batch(f, reps), time_batch(f, reps))
-  as.integer(ceiling(reps * max(1, target / max(t, 1e-6))))
+  reps
 }
 prepared <- NULL
 

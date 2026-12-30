@@ -77,7 +77,7 @@ install <- function(label) {
   git("archive", "--format=tar", "-o", tar, sha[[label]])
   utils::untar(tar, exdir = src)
   lib <- file.path(libs, label)
-  unlink(lib, recursive = TRUE)
+  unlink(lib, recursive = TRUE, expand = FALSE)
   dir.create(lib)
   status <- system2(
     file.path(R.home("bin"), "R"),
