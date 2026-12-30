@@ -14,12 +14,15 @@ if (is.na(rounds) || rounds < 1) {
 }
 dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
 outdir <- normalizePath(outdir, "/")
-# So that a run that is stopped does not leave the report of an earlier one
-unlink(file.path(
-  outdir,
-  c("raw.csv", "env.txt", "summary.csv", "summary.md", "workers.log")
-))
 refs <- read.csv(file.path(args[[2]], "refs.csv"))
+# So that a run that is stopped does not leave the report of an earlier one
+unlink(
+  file.path(
+    outdir,
+    c("raw.csv", "env.txt", "summary.csv", "summary.md", "workers.log")
+  ),
+  expand = FALSE
+)
 self <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
 cases_file <- file.path(dirname(normalizePath(self, "/")), "cases.R")
 # Away from the .Rprofile of the repository, which the processes would read
@@ -43,6 +46,7 @@ problems <- sprintf("%s did not install", refs$label[!refs$installed])
 fatal <- "head" %in% refs$label[!refs$installed]
 refs <- refs[refs$installed, ]
 labels <- refs$label
+one_line <- function(x) gsub("[\r\n]+", " ", x)
 # Leaves a report even if there is nothing to measure
 give_up <- function(why) {
   writeLines(
@@ -69,57 +73,70 @@ base_r <- if ("head" %in% labels) "data.frame"
 # depending on where it lies, which doubles the cost of an allocation in some processes.
 Sys.setenv(MALLOC_TRIM_THRESHOLD_ = 2^30)
 
-start <- function() {
-  names <- c(labels, base_r)
-  workers <- parallel::makePSOCKcluster(
-    length(names),
-    rscript_args = c("-e", shQuote("options(socketOptions = 'no-delay')")),
-    outfile = file.path(outdir, "workers.log"),
-    timeout = limit
-  )
-  names(workers) <- names
-  pids <- unlist(parallel::clusterCall(workers, Sys.getpid))
-  cluster <- list(workers = workers, pids = pids)
-  for (name in names) {
-    ref <- if (identical(name, base_r)) "head" else name
-    failure <- tryCatch(
-      {
-        parallel::clusterCall(
-          workers[name],
-          function(lib, file) {
-            library(tibble, lib.loc = lib)
-            stopifnot(dirname(getNamespaceInfo("tibble", "path")) == lib)
-            source(file, local = globalenv())
-            use_heap()
-            NULL
-          },
-          refs$lib[refs$label == ref],
-          cases_file
-        )
-        NULL
-      },
-      error = conditionMessage
-    )
-    if (!is.null(failure)) {
-      stop_workers(cluster)
-      report_problem(sprintf("%s does not load (%s)", ref, failure))
-      return(start_without(ref))
-    }
+# Refs that still run; `labels` are those in the report.
+active <- labels
+
+# Returns `NULL` if no ref is left.
+# `failed` are the refs that have already failed to load once in this round.
+start <- function(failed = character()) {
+  if (!length(active)) {
+    return(NULL)
   }
-  cluster
-}
-# A ref that does not load must not cost the numbers of the others.
-start_without <- function(ref) {
-  refs <<- refs[refs$label != ref, ]
-  labels <<- refs$label
-  if (ref == "head") {
+  names <- c(active, base_r)
+  cluster <- list()
+  what <- "R"
+  failure <- tryCatch(
+    {
+      cluster$workers <- parallel::makePSOCKcluster(
+        length(names),
+        rscript_args = c("-e", shQuote("options(socketOptions = 'no-delay')")),
+        outfile = file.path(outdir, "workers.log"),
+        timeout = limit
+      )
+      names(cluster$workers) <- names
+      cluster$pids <- unlist(parallel::clusterCall(cluster$workers, Sys.getpid))
+      for (name in names) {
+        what <- if (identical(name, base_r)) "head" else name
+        load_ref(cluster$workers[name], refs$lib[refs$label == what])
+      }
+      NULL
+    },
+    error = function(cnd) one_line(conditionMessage(cnd))
+  )
+  if (is.null(failure)) {
+    return(cluster)
+  }
+  stop_workers(cluster)
+  failure <- sprintf("%s does not load in round %d (%s)", what, round, failure)
+  if (!what %in% failed) {
+    message(failure, ", trying again")
+    notes <<- c(notes, paste0(failure, ", tried again"))
+    return(start(c(failed, what)))
+  }
+  # Must not cost the numbers of the others, nor what this ref has so far
+  report_problem(paste(failure, "for the second time"))
+  # Without R itself, there is nothing left to run.
+  active <<- if (what != "R") setdiff(active, what)
+  if (!"head" %in% active) {
     base_r <<- NULL
   }
-  if (!length(labels)) {
-    give_up("No ref loads")
-  }
-  start()
+  start(failed)
 }
+load_ref <- function(worker, lib) {
+  parallel::clusterCall(
+    worker,
+    function(lib, file) {
+      library(tibble, lib.loc = lib)
+      stopifnot(dirname(getNamespaceInfo("tibble", "path")) == lib)
+      source(file, local = globalenv())
+      use_heap()
+      NULL
+    },
+    lib,
+    cases_file
+  )
+}
+notes <- character()
 report_problem <- function(problem) {
   message(problem)
   problems <<- c(problems, problem)
@@ -127,7 +144,9 @@ report_problem <- function(problem) {
 }
 stop_workers <- function(cluster) {
   # A process that hangs does not listen, and one that died is gone.
-  tools::pskill(cluster$pids, tools::SIGKILL)
+  if (length(cluster$pids)) {
+    tools::pskill(cluster$pids, tools::SIGKILL)
+  }
   for (worker in cluster$workers) {
     close(worker$con)
   }
@@ -151,7 +170,7 @@ ask <- function(cluster, label, fun, ...) {
 
 # Times one case in all processes
 run_case <- function(cluster, name, round) {
-  todo <- c(labels, if (!is.null(cases[[name]]$data.frame)) base_r)
+  todo <- c(active, if (!is.null(cases[[name]]$data.frame)) base_r)
   rows <- list()
   record <- function(label, batch, answer) {
     failed <- !is.null(answer$error)
@@ -163,7 +182,7 @@ run_case <- function(cluster, name, round) {
       batch,
       calls = if (failed) NA else calls[[paste(name, label)]],
       seconds = if (failed) NA else answer$value,
-      error = if (failed) gsub("[\r\n]+", " ", answer$error) else ""
+      error = if (failed) one_line(answer$error) else ""
     )
     failed
   }
@@ -204,7 +223,7 @@ run_case <- function(cluster, name, round) {
 
 # The results come after the timings, so that they do not weigh on the garbage collector.
 run_result <- function(cluster, name) {
-  for (label in labels) {
+  for (label in active) {
     x <- ask(cluster, label, "case_result", name)
     # Wrapped, because a list drops an element that is NULL
     results[[label]][name] <<- list(x)
@@ -223,11 +242,15 @@ if (!length(cases)) {
 parts <- list()
 results <- list()
 calls <- list()
+raw <- NULL
 running <- ""
 for (round in seq_len(rounds)) {
   started <- Sys.time()
   # New processes for each round, because a process can be fast or slow by chance
   cluster <- start()
+  if (is.null(cluster)) {
+    break
+  }
   attempt <- function(name, code) {
     tryCatch(code, error = function(cnd) {
       problem <- sprintf(
@@ -236,7 +259,7 @@ for (round in seq_len(rounds)) {
         limit,
         round,
         name,
-        conditionMessage(cnd)
+        one_line(conditionMessage(cnd))
       )
       report_problem(problem)
       # Not run again, because waiting for it in each round could take too long
@@ -260,13 +283,17 @@ for (round in seq_len(rounds)) {
       attempt(name, run_result(cluster, name))
     }
   }
-  stop_workers(cluster)
+  if (!is.null(cluster)) {
+    stop_workers(cluster)
+  }
   took <- as.numeric(Sys.time() - started, units = "secs")
   cat(sprintf("Round %d of %d: %.0f s\n", round, rounds, took))
 }
 if (is.null(raw)) {
   give_up("No case finished")
 }
+refs <- refs[refs$label %in% raw$label, ]
+labels <- refs$label
 
 # Environment --------------------------------------------------------------
 cpu <- switch(
@@ -289,10 +316,16 @@ versions <- vapply(
   ""
 )
 env <- c(
+  # The branch shows at once if `base` is not the intended one.
   sprintf(
-    "%s: `%s` (tibble %s)",
+    "%s: `%s`%s (tibble %s)",
     labels,
     substr(refs$sha, 1, 10),
+    ifelse(
+      labels == "head",
+      "",
+      sprintf(", merge base with `%s`", refs$ref)
+    ),
     vapply(refs$lib, function(l) as.character(packageVersion("tibble", l)), "")
   ),
   paste0(R.version.string, ", ", R.version$platform),
@@ -440,8 +473,13 @@ overall <- function(label) {
 }
 
 md <- c(paste("-", env), "")
-if (length(problems)) {
-  md <- c(md, paste("- **Incomplete:**", problems), "")
+if (length(problems) || length(notes)) {
+  md <- c(
+    md,
+    if (length(notes)) paste("- **Note:**", notes),
+    if (length(problems)) paste("- **Incomplete:**", problems),
+    ""
+  )
 }
 if (length(against)) {
   size <- do.call(
@@ -452,6 +490,19 @@ if (length(against)) {
       })
     )
   )
+  # A ref that was dropped has fewer rounds than were asked for.
+  n <- vapply(
+    against,
+    function(l) {
+      length(intersect(ok$round[ok$label == "head"], ok$round[ok$label == l]))
+    },
+    0L
+  )
+  counted <- if (length(unique(n)) == 1) {
+    paste(n[[1]], "round(s)")
+  } else {
+    paste(n, "round(s) for", against, collapse = " and ")
+  }
   top <- summary[order(-size), ][seq_len(min(20, sum(size > 0))), ]
   md <- c(
     md,
@@ -463,11 +514,11 @@ if (length(against)) {
     "",
     sprintf(
       paste(
-        "Ratios are geometric means over %d round(s), with a %g%% confidence interval; above 1 is slower.",
+        "Ratios are geometric means over %s, with a %g%% confidence interval; above 1 is slower.",
         "A change is marked if the interval excludes 1 and the ratio is above %.2f or below %.2f.",
         "Times are medians, and \"data.frame\" is base R doing the same work."
       ),
-      rounds,
+      counted,
       100 * level,
       threshold,
       1 / threshold
@@ -522,7 +573,7 @@ for (label in names(results)) {
   for (case in names(results[[label]])) {
     error <- results[[label]][[case]]$error
     if (!is.null(error) && !any(bad$case == case & bad$label == label)) {
-      error <- paste("when its output was saved:", error)
+      error <- paste("when its output was saved:", one_line(error))
       bad <- rbind(bad, data.frame(case, label, error))
     }
   }

@@ -32,6 +32,7 @@ name: bench
 
 permissions:
   contents: read
+  pull-requests: read # for the base branch
 
 # One run per pull request.
 # A run for a new title or description skips its jobs,
@@ -83,10 +84,24 @@ jobs:
           install.packages(setdiff(imports, rownames(installed.packages(priority = "base"))))
         shell: Rscript {0}
 
+      # In a stack of pull requests on GitHub, `github.base_ref` is the base of the whole stack,
+      # which is main, and not the branch that this pull request targets.
+      # Only the API gives the latter.
       - name: Install the refs
         env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
           BASE: ${{ github.base_ref || inputs.base }}
-        run: Rscript bench/continuous/install.R "$RUNNER_TEMP/libs" HEAD "$BASE"
+        run: |
+          if [ -n "$NUMBER" ]; then
+            if ref=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .base.ref) && [ -n "$ref" ]; then
+              BASE="$ref"
+            else
+              echo "::warning::Cannot look up the base branch, using $BASE, which is wrong for a pull request in a stack"
+            fi
+          fi
+          echo "Base branch: ${BASE:-main}"
+          Rscript bench/continuous/install.R "$RUNNER_TEMP/libs" HEAD "$BASE"
         shell: bash
 
       - name: Run the benchmarks
