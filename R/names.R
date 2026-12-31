@@ -35,6 +35,18 @@ set_repaired_names <- function(
   quiet = FALSE,
   call = caller_env()
 ) {
+  # `set_names()` adds names to empty objects that lack them,
+  # removes attributes from the names, and calls the methods of classed objects
+  if (
+    typeof(x) == "list" &&
+      !is.object(x) &&
+      length(x) > 0 &&
+      is.null(attributes(names2(x))) &&
+      needs_no_repair(names2(x), .name_repair)
+  ) {
+    return(x)
+  }
+
   names <- repaired_names(
     names2(x),
     repair_hint,
@@ -60,6 +72,10 @@ repaired_names <- function(
   details = NULL,
   call = caller_env()
 ) {
+  if (needs_no_repair(name, .name_repair)) {
+    return(name)
+  }
+
   subclass_name_repair_errors(
     name = name,
     details = details,
@@ -71,6 +87,25 @@ repaired_names <- function(
     ),
     call = call
   )
+}
+
+# Shortcut for `"check_unique"`, the default, avoids regular expressions and condition handlers.
+# `FALSE` means that `vec_as_names()` must decide and raise the errors and warnings,
+# the check for two leading dots is deliberately too strict.
+# Like `vec_as_names()`, this uses only the first element of `.name_repair`,
+# therefore a vector with all choices works here too.
+# `name` comes first to keep the order in which the arguments are evaluated.
+needs_no_repair <- function(name, .name_repair) {
+  is.character(name) &&
+    is.character(.name_repair) &&
+    length(.name_repair) > 0 &&
+    identical(.subset2(.name_repair, 1L), "check_unique") &&
+    !anyNA(name) &&
+    all(nzchar(name)) &&
+    !any(startsWith(name, "..")) &&
+    # `vec_as_names()` may warn about invalid strings, depending on the locale
+    all(validEnc(name)) &&
+    !anyDuplicated.default(name)
 }
 
 # Errors ------------------------------------------------------------------
