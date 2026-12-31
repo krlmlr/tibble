@@ -513,7 +513,7 @@
 - CRAN release v3.3.1 (#1687).
 
 
-# tibble 3.3.1
+# tibble 3.3.1 (2026-01-11)
 
 ## Chore
 
@@ -530,7 +530,7 @@
 - Posit as copyright holder.
 
 
-# tibble 3.3.0
+# tibble 3.3.0 (2025-06-08)
 
 ## Bug fixes
 
@@ -567,14 +567,14 @@
 - Override `::` to avoid failures in tests without suggested packages.
 
 
-# tibble 3.2.1
+# tibble 3.2.1 (2023-03-20)
 
 ## Internal
 
 - Use symbol instead of string in `.Call()`.
 
 
-# tibble 3.2.0
+# tibble 3.2.0 (2023-03-08)
 
 ## Features
 
@@ -635,7 +635,7 @@
 - Remove obsolete tests (#1513).
 
 
-# tibble 3.1.8
+# tibble 3.1.8 (2022-07-22)
 
 ## Documentation
 
@@ -644,7 +644,7 @@
 - Mention `median()` in Recovery section of `vignette("numbers")` (#1197).
 
 
-# tibble 3.1.7
+# tibble 3.1.7 (2022-05-03)
 
 ## Breaking change
 
@@ -661,7 +661,7 @@
 - Prefer `class` over `.subclass` in `rlang::error_cnd()` (#1015, #1060).
 
 
-# tibble 3.1.6
+# tibble 3.1.6 (2021-11-07)
 
 - `set_num_opts()` and `set_char_opts()` are reexported from pillar (#959).
 - `view()` uses `rlang::expr_deparse(width = Inf)` to avoid errors with long `|>` pipes (#957).
@@ -669,13 +669,13 @@
 - `tbl_sum.tbl_df()` has an ellipsis in its formals for extensibility.
 
 
-# tibble 3.1.5
+# tibble 3.1.5 (2021-09-30)
 
 - Avoid necessity to set `"tibble.view_max"` option for lazy tables (#954).
 - Avoid blanket import for lifecycle package for compatibility with upcoming rlang (#955, @romainfrancois).
 
 
-# tibble 3.1.4
+# tibble 3.1.4 (2021-08-25)
 
 ## Features
 
@@ -701,7 +701,7 @@
 - Fix tests for compatibility with pillar 1.6.2.
 
 
-# tibble 3.1.3
+# tibble 3.1.3 (2021-07-23)
 
 ## Bug fixes
 
@@ -723,12 +723,12 @@
 - Bump required versions of ellipsis and vctrs to avoid warning during package load.
 
 
-# tibble 3.1.2
+# tibble 3.1.2 (2021-05-16)
 
 - Bump required versions of ellipsis and vctrs to avoid warning during package load.
 
 
-# tibble 3.1.1
+# tibble 3.1.1 (2021-04-18)
 
 - `num()` and `char()` are reexported from pillar (#880).
 - `tribble()` and `frame_matrix()` give an error if values are named (#871, @lorenzwalthert).
@@ -736,7 +736,7 @@
 - Fix `new_tibble()` examples for compatibility with pillar 1.6.0.
 
 
-# tibble 3.1.0
+# tibble 3.1.0 (2021-02-25)
 
 ## Bug fixes
 
@@ -761,19 +761,19 @@
 - Moved most functions to the "stable" lifecycle (#860).
 
 
-# tibble 3.0.6
+# tibble 3.0.6 (2021-01-29)
 
 - `vec_ptype_abbr.tbl_df()` and `type_sum.tbl_df()` now uses the name of the topmost class for subclasses of `"tbl_df"` (#843).
 - Ignore errors in `formats.Rmd` vignette.
 - Avoid tidy evaluation in pillar compatibility code.
 
 
-# tibble 3.0.5
+# tibble 3.0.5 (2021-01-15)
 
 - Use testthat edition 3, compatible with testthat 3.0.1 (#827, #832).
 
 
-# tibble 3.0.4
+# tibble 3.0.4 (2020-10-12)
 
 ## Compatibility
 
@@ -794,14 +794,14 @@
 - `add_row(df)` adds an empty row again (#809, @DavisVaughan).
 
 
-# tibble 3.0.3
+# tibble 3.0.3 (2020-07-10)
 
 - Fix test compatibility with rlang 0.4.7.
 
 - Fix warning about `needs_dots` arguments with pillar >= 1.4.5 (#798).
 
 
-# tibble 3.0.2
+# tibble 3.0.2 (2020-07-07)
 
 ## Bug fixes
 
@@ -824,7 +824,7 @@
 - `is_vector_s3()` is no longer reexported from pillar (#789).
 
 
-# tibble 3.0.1
+# tibble 3.0.1 (2020-04-20)
 
 ## Compatibility fixes
 
@@ -853,7 +853,7 @@
 - Tweak title of "Invariants" vignette.
 
 
-# tibble 3.0.0
+# tibble 3.0.0 (2020-03-30)
 
 ## Major breaking changes
 
@@ -976,19 +976,19 @@
 - The magrittr pipe `%>%` is reexported.
 
 
-# tibble 2.1.3
+# tibble 2.1.3 (2019-06-06)
 
 - Fix compatibility with R 3.5 and earlier, regression introduced in tibble 2.1.2.
 
 
-# tibble 2.1.2
+# tibble 2.1.2 (2019-05-29)
 
 - Relax version requirements.
 
 - Fix test failing after pillar upgrade.
 
 
-# tibble 2.1.1
+# tibble 2.1.1 (2019-03-16)
 
 - Three dots are used even for `"unique"` name repair (#566).
 
@@ -997,7 +997,7 @@
 - Fix `view()` for the case when an object named `x` exists in the global environment (#579).
 
 
-# tibble 2.0.1
+# tibble 2.0.1 (2019-01-12)
 
 - tibble names can again be set to `NULL` within RStudio, as some R routines within RStudio relied on this behaviour (#563, @kevinushey).
 
@@ -1006,7 +1006,7 @@
 - Replace `new_list_along()` by `rep_along()` to support rlang 0.3.1 (#557, @lionel-).
 
 
-# tibble 2.0.0
+# tibble 2.0.0 (2019-01-04)
 
 ## Breaking changes
 
@@ -1152,7 +1152,7 @@ To improve compatibility with existing code, breaking changes were reduced to a 
 
 
 
-# tibble 1.4.2
+# tibble 1.4.2 (2018-01-22)
 
 Bug fixes
 ---------
@@ -1178,7 +1178,7 @@ Performance
 - Only call `nrow()` and `head()` in `glimpse()`, not `ncol()`.
 
 
-# tibble 1.4.1
+# tibble 1.4.1 (2017-12-25)
 
 ## New formatting
 
@@ -1207,7 +1207,7 @@ The new pillar package is now responsible for formatting tibbles. Pillar will tr
 - Remove Rcpp dependency (#313, @patperry).
 
 
-# tibble 1.3.4
+# tibble 1.3.4 (2017-08-22)
 
 ## Bug fixes
 
@@ -1226,7 +1226,7 @@ The new pillar package is now responsible for formatting tibbles. Pillar will tr
 - `tibble()` gives a consistent error message in the case of duplicate column names (#291).
 
 
-# tibble 1.3.3
+# tibble 1.3.3 (2017-05-28)
 
 ## Bug fixes
 
@@ -1237,7 +1237,7 @@ The new pillar package is now responsible for formatting tibbles. Pillar will tr
 - Remove unused import declaration for assertthat.
 
 
-# tibble 1.3.1
+# tibble 1.3.1 (2017-05-17)
 
 ## Bug fixes
 
@@ -1269,7 +1269,7 @@ The new pillar package is now responsible for formatting tibbles. Pillar will tr
 - `pkgdown` website.
 
 
-# tibble 1.3.0
+# tibble 1.3.0 (2017-04-01)
 
 ## Bug fixes
 
@@ -1315,7 +1315,7 @@ The new pillar package is now responsible for formatting tibbles. Pillar will tr
 - Using registration of native routines.
 
 
-# tibble 1.2
+# tibble 1.2 (2016-08-26)
 
 ## Bug fixes
 
@@ -1346,7 +1346,7 @@ The new pillar package is now responsible for formatting tibbles. Pillar will tr
 - Minor changes in vignette (#115, @helix123).
 
 
-# tibble 1.1
+# tibble 1.1 (2016-07-04)
 
 Follow-up release.
 
@@ -1422,7 +1422,7 @@ Follow-up release.
 - Use new `expect_output_file()` from `testthat`.
 
 
-# Version 1.0
+# tibble 1.0 (2016-03-23)
 
 - Initial CRAN release
 
