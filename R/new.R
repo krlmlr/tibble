@@ -44,7 +44,7 @@ new_tibble <- function(x, ..., nrow = NULL, class = NULL, subclass = NULL) {
   #' For `new_tibble()`, `x` must be a list.
   x <- unclass(x)
 
-  if (!is.list(x)) {
+  if (typeof(x) != "list") {
     abort_new_tibble_must_be_list()
   }
 
@@ -65,62 +65,41 @@ new_tibble <- function(x, ..., nrow = NULL, class = NULL, subclass = NULL) {
     nrow <- as.integer(nrow)
   }
 
-  args <- attributes(x)
-
-  if (is.null(args)) {
-    args <- list()
-  }
-
-  new_attrs <- pairlist2(...)
-  nms <- names(new_attrs)
-
-  for (i in seq_along(nms)) {
-    nm <- nms[[i]]
-
-    if (nm == "") {
-      next
-    }
-
-    args[[nm]] <- new_attrs[[i]]
-  }
+  attrs <- if (!missing(...)) pairlist2(...)
 
   #' `x` must have names (or be empty),
   #' but the names are not checked for correctness.
+  if (!is.null(attrs) && "names" %in% names(attrs)) {
+    # The last one wins
+    names <- attrs[[max(which(names(attrs) == "names"))]]
+    if (is_missing(names)) {
+      names <- ""
+    }
+  } else {
+    # `names()` also returns the dimnames of a one-dimensional list
+    names <- attributes(x)[["names"]]
+  }
   if (length(x) == 0) {
-    # Leaving this because creating a named list of length zero seems difficult
-    args[["names"]] <- character()
-  } else if (is.null(args[["names"]])) {
+    names <- character()
+  } else if (is.null(names)) {
     abort_names_must_be_non_null()
   }
 
   if (is.null(class)) {
-    class <- tibble_class_no_data_frame
+    class <- tibble_class
   } else {
-    class <- c(class[!class %in% tibble_class], tibble_class_no_data_frame)
+    class <- c(class[!class %in% tibble_class], tibble_class)
   }
 
-  # `new_data_frame()` restores compact row names
-  # Can't add to the assignment above, a literal NULL would be inserted otherwise
-  args[["row.names"]] <- NULL
-
-  # Attributes n and x are special and must be assigned after construction
-  an <- args[["n"]]
-  ax <- args[["x"]]
-  args[["n"]] <- NULL
-  args[["x"]] <- NULL
-
-  # need exec() to avoid evaluating language attributes (e.g. rsample)
-  out <- exec(new_data_frame, x = x, n = nrow, !!!args, class = class)
-
-  if (!is.null(an)) {
-    attr(out, "n") <- an
+  if (is.null(nrow)) {
+    nrow <- if (length(x) == 0) 0L else vec_size(.subset2(x, 1L))
   }
 
-  if (!is.null(ax)) {
-    attr(out, "x") <- ax
+  if (!is.character(class)) {
+    abort("`class` must be NULL or a character vector", call = NULL)
   }
 
-  out
+  .Call(`tibble_new_tibble`, x, nrow, names, as.vector(class), attrs)
 }
 
 #' @description
@@ -176,7 +155,6 @@ validate_nrow <- function(names, lengths, nrow) {
 }
 
 tibble_class <- c("tbl_df", "tbl", "data.frame")
-tibble_class_no_data_frame <- c("tbl_df", "tbl")
 
 # Errors ------------------------------------------------------------------
 
