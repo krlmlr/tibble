@@ -6,7 +6,8 @@ tbl_subset_matrix <- function(x, j, j_arg, call = caller_env()) {
     return(unspecified())
   }
 
-  values <- map2(x[col_idx], cells[col_idx], vec_slice)
+  # No dispatch, the `[` method of a subclass may return other columns
+  values <- map2(.subset(x, col_idx), cells[col_idx], vec_slice)
 
   # Also checks conformity of vectors:
   unname(vec_c(!!!values, .name_spec = ~.x))
@@ -67,17 +68,11 @@ matrix_to_cells <- function(j, x, j_arg, call = caller_env()) {
     abort_subset_matrix_must_have_same_dimensions(j_arg, call)
   }
 
-  # Need unlist(list(...)) because apply() isn't type stable if the return has the same length everywhere
-  # FIXME: Faster with a C implementation?
-  cells <- unlist(apply(j, 2, function(x) list(which(x))), recursive = FALSE)
-  cells
+  .Call(`tibble_matrix_to_cells`, j)
 }
 
 cells_to_col_idx <- function(cells) {
-  sizes <- map_int(cells, vec_size)
-  col_idx <- which(sizes > 0)
-
-  col_idx
+  which(lengths(cells) > 0)
 }
 
 # Errors ------------------------------------------------------------------
