@@ -41,22 +41,36 @@ lst_quos <- function(xs) {
   # TODO:
   # - soft-deprecate lst()
 
-  # Evaluate each column in turn
   col_names <- names2(xs)
-  lengths <- rep_along(xs, 0L)
+  has_duplicates <- anyDuplicated(col_names) > 0
 
-  output <- rep_named(rep_along(xs, ""), list(NULL))
+  output <- vector("list", length(xs))
+  names(output) <- col_names
 
+  # Avoid the cost of `[[.quosures` for each element
+  xs <- unclass(xs)
+
+  # Evaluate each element in turn
   for (i in seq_along(xs)) {
-    unique_output <- output[
-      !duplicated(names(output)[seq_len(i)], fromLast = TRUE)
-    ]
-    res <- eval_tidy(xs[[i]], unique_output)
+    if (quo_is_symbolic(xs[[i]])) {
+      # Each element needs its own data mask:
+      # functions, formulas, and quosures keep it and must not see later changes.
+      unique_output <- output[seq_len(i - 1L)]
+      if (has_duplicates) {
+        unique_output <- unique_output[
+          !duplicated(names(unique_output), fromLast = TRUE)
+        ]
+      }
+      res <- eval_tidy(xs[[i]], unique_output)
+    } else {
+      # The time to build a data mask grows with the number of elements,
+      # a value doesn't need one.
+      res <- quo_get_expr(xs[[i]])
+    }
+
     if (!is.null(res)) {
-      lengths[[i]] <- NROW(res)
       output[[i]] <- res
     }
-    names(output)[[i]] <- col_names[[i]]
   }
 
   output
