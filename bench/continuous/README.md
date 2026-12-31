@@ -9,8 +9,9 @@ It compares up to three refs:
 
 For a pull request that is stacked on another one, `head / base` is its own effect, and `head / main` that of the stack so far.
 The reports are in the summary of the workflow run, in the job log, and in the artifacts.
-Each run also posts a new comment on its pull request, with the changes on all platforms and a link to that summary.
+Each run that is not canceled also posts a new comment on its pull request, with the changes on all platforms and a link to that summary.
 The run of a pull request from a fork must not write, so there the workflow `bench-link` posts only the link when the run completes.
+It posts nothing if a newer commit was pushed or the pull request was closed in the meantime.
 It runs from the default branch, so a change to it takes effect only once it is merged.
 A change in speed never fails the job, but a case that errors on `head` or a process that dies or hangs does.
 

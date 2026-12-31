@@ -4,7 +4,8 @@
 on:
   pull_request:
     # No `branches` filter, so that a pull request that is stacked on the branch of another one runs too.
-    # A new base branch is the `edited` event: bench-new-base.yaml then runs this workflow again.
+    # A new base branch is the `edited` event: bench-new-base.yaml then runs this workflow again,
+    # except for a pull request from a fork, where the next push does.
     # A change of the description is the same event, and would start a run here that skips its jobs:
     # the pull request then shows that run instead of the one with the results.
     types: [opened, synchronize, reopened]
@@ -97,10 +98,12 @@ jobs:
             fi
           fi
           echo "Base branch: ${BASE:-main}"
+          echo "BENCH_BASE=${BASE:-main}" >> "$GITHUB_ENV"
           Rscript bench/continuous/install.R "$RUNNER_TEMP/libs" HEAD "$BASE"
         shell: bash
 
       - name: Run the benchmarks
+        timeout-minutes: 20 # less than the job, whose limit would also skip the report
         env:
           BENCH_ONLY: ${{ inputs.only }}
           ROUNDS: ${{ inputs.rounds || '8' }}
@@ -117,6 +120,10 @@ jobs:
             echo
             cat bench-out/summary.md || echo "No report, see the job log."
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          # Also after a failure, so that there always is an artifact:
+          # otherwise a repeated run would take the one of its last attempt, which can have another base.
+          mkdir -p bench-out
+          echo "$BENCH_BASE" > bench-out/base.txt
         shell: bash
 
       - uses: actions/upload-artifact@v7
@@ -185,10 +192,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          RESULT: ${{ needs.bench.result }}
         run: |
+          base=$(cat out/bench-*/base.txt 2>/dev/null | sed '/^$/d' | sort -u | paste -sd, || true)
           {
-            echo "[Benchmark results]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT) for $SHA"
+            echo "[Benchmark results]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT) for $SHA${base:+, with the base branch \`$base\`}"
             echo
+            if [ "$RESULT" != "success" ]; then
+              echo "**The benchmarks failed on at least one platform.** Results can be missing below, see the run."
+              echo
+            fi
             # The table of all cases is only in the summary of the run.
             if [ -f compare-out/compare.md ]; then
               sed '/^### All cases/,$d' compare-out/compare.md
@@ -196,7 +209,6 @@ jobs:
               echo "The platforms could not be compared, see the run."
             fi
           } > "$RUNNER_TEMP/comment.md"
-          # Dependabot, for example, has a read-only token here.
           gh api --silent -X POST "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -F body=@"$RUNNER_TEMP/comment.md" ||
             echo "::warning::Cannot post the results on the pull request"
         shell: bash
