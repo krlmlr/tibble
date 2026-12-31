@@ -103,6 +103,7 @@ jobs:
         shell: bash
 
       - name: Run the benchmarks
+        timeout-minutes: 20 # less than the job, whose limit would also skip the report
         env:
           BENCH_ONLY: ${{ inputs.only }}
           ROUNDS: ${{ inputs.rounds || '8' }}
@@ -193,7 +194,7 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
           RESULT: ${{ needs.bench.result }}
         run: |
-          base=$(cat out/bench-*/base.txt 2>/dev/null | sed '/^$/d' | sort -u | paste -sd ' ' || true)
+          base=$(cat out/bench-*/base.txt 2>/dev/null | sed '/^$/d' | sort -u | paste -sd, || true)
           {
             echo "[Benchmark results]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT) for $SHA${base:+, with the base branch \`$base\`}"
             echo
