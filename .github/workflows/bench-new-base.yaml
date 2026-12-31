@@ -28,9 +28,10 @@ jobs:
 
     name: "Run the benchmarks again"
 
-    # Two changes in a row take turns, so that the last one counts
+    # Two changes in a row take turns, so that the last one counts.
+    # Other edits get a group of their own, so that they do not replace a waiting one.
     concurrency:
-      group: bench-new-base-${{ github.event.pull_request.number }}
+      group: bench-new-base-${{ github.event.pull_request.number }}-${{ github.event.changes.base.ref.from == null && github.run_id || 'base' }}
 
     steps:
       - name: Repeat the last run
