@@ -63,3 +63,5 @@ With two refs, a round takes about half a minute.
 - `compare.R`: puts the `summary.csv` of several platforms side by side.
 - `coverage.R`: reports how much of tibble's code the cases run, and which functions they leave out.
   Run it with `Rscript bench/continuous/coverage.R`, it needs the covr package.
+
+This line only tests the workflow.
