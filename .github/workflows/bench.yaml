@@ -4,9 +4,9 @@
 on:
   pull_request:
     # No `branches` filter, so that a pull request that is stacked on the branch of another one runs too.
-    # Without `edited`: a change of the description would start a run that skips its jobs,
-    # and the pull request then shows that run instead of the one with the results.
-    # After a change of the base branch, the next push compares with the new one.
+    # A new base branch is the `edited` event, which bench-new-base.yaml handles.
+    # A change of the description is the same event, and would start a run here that skips its jobs:
+    # the pull request then shows that run instead of the one with the results.
     types: [opened, synchronize, reopened]
     paths:
       - R/**
@@ -15,6 +15,9 @@ on:
       - NAMESPACE
       - bench/continuous/**
       - .github/workflows/bench.yaml
+      - .github/workflows/bench-new-base.yaml
+  # From bench-new-base.yaml
+  workflow_call:
   workflow_dispatch:
     inputs:
       base:
@@ -36,9 +39,10 @@ permissions:
   contents: read
   pull-requests: read # for the base branch
 
-# One run per pull request
+# One run per pull request.
+# The name is fixed, because `github.workflow` is the calling workflow for a new base branch.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: bench-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:

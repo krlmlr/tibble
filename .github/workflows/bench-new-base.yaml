@@ -1,0 +1,26 @@
+# Runs the benchmarks again when a pull request gets another base branch, see bench.yaml.
+# This is a workflow of its own, because it also starts, and does nothing,
+# when the title or the description changes.
+# In bench.yaml, such a run would hide the one with the results.
+on:
+  pull_request:
+    types: [edited]
+    paths:
+      - R/**
+      - src/**
+      - DESCRIPTION
+      - NAMESPACE
+      - bench/continuous/**
+      - .github/workflows/bench.yaml
+      - .github/workflows/bench-new-base.yaml
+
+name: bench-new-base
+
+permissions:
+  contents: read
+  pull-requests: read # for the base branch
+
+jobs:
+  bench:
+    if: github.event.changes.base.ref.from != null
+    uses: ./.github/workflows/bench.yaml
