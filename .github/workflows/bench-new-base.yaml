@@ -1,26 +1,60 @@
-# Runs the benchmarks again when a pull request gets another base branch, see bench.yaml.
+# Runs the benchmarks of a pull request again when it gets another base branch.
+#
+# It repeats the last run of bench.yaml, which looks up the base branch when it runs,
+# so that all results are in one place.
 # This is a workflow of its own, because it also starts, and does nothing,
 # when the title or the description changes.
 # In bench.yaml, such a run would hide the one with the results.
 on:
   pull_request:
     types: [edited]
-    paths:
-      - R/**
-      - src/**
-      - DESCRIPTION
-      - NAMESPACE
-      - bench/continuous/**
-      - .github/workflows/bench.yaml
-      - .github/workflows/bench-new-base.yaml
 
 name: bench-new-base
 
+# Does not check out or run any code of the pull request.
+# For a pull request from a fork, the token is read-only, and the next push runs the benchmarks.
 permissions:
-  contents: read
-  pull-requests: read # for the base branch
+  actions: write
 
 jobs:
-  bench:
-    if: github.event.changes.base.ref.from != null
-    uses: ./.github/workflows/bench.yaml
+  rerun:
+    if: >-
+      github.event.changes.base.ref.from != null
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    name: "Run the benchmarks again"
+
+    steps:
+      - name: Repeat the last run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/runs"
+          id=$(
+            gh api "$runs?event=pull_request&head_sha=$SHA&per_page=100" |
+              jq -r --argjson number "$NUMBER" '[
+                .workflow_runs[]
+                | select(.path | startswith(".github/workflows/bench.yaml"))
+                | select(any(.pull_requests[]; .number == $number))
+              ] | max_by(.id) | .id // empty'
+          )
+          if [ -z "$id" ]; then
+            echo "::notice::No benchmarks have run for this commit, the next push runs them."
+            exit 0
+          fi
+
+          if [ "$(gh api "$runs/$id" --jq .status)" != "completed" ]; then
+            # Fails if the run has completed in the meantime
+            gh api -X POST "$runs/$id/cancel" || true
+          fi
+          for i in $(seq 60); do
+            status=$(gh api "$runs/$id" --jq .status)
+            if [ "$status" = "completed" ]; then break; fi
+            sleep 5
+          done
+          gh api -X POST "$runs/$id/rerun"
+          echo "Running $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id again"
