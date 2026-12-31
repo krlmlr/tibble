@@ -1639,6 +1639,282 @@ test_that("[<- and [[<- mention the assignment for bad subscripts", {
   expect_identical(df$b, rep(0L, 3))
 })
 
+test_that("[<- assigns rows of many columns like it assigns each column", {
+  df <- tibble(
+    int = 1:3,
+    dbl = c(0.5, 1.5, 2.5),
+    chr = letters[1:3],
+    lgl = c(TRUE, FALSE, NA),
+    fct = factor(c("a", "b", "a")),
+    date = as.Date("2020-01-01") + 0:2,
+    dttm = as.POSIXct("2020-01-01", tz = "UTC") + 0:2,
+    lst = list(1, "b", NULL),
+    df = tibble(x = 1:3, y = letters[1:3]),
+    mat = matrix(1:6, ncol = 2),
+    rcrd = vctrs::new_rcrd(list(a = 1:3)),
+    named = c(x = 1, y = 2, z = 3)
+  )
+  df <- vctrs::vec_cbind(df, set_names(df, paste0(names(df), "2")))
+  original <- df
+  by_col <- function(i, value) {
+    for (j in seq_along(df)) {
+      df[i, j] <- value[j]
+    }
+    df
+  }
+
+  out <- df
+  out[1, ] <- df[3, ]
+  expect_identical(out, by_col(1, df[3, ]))
+  expect_identical(out$lst, list(NULL, "b", NULL))
+  expect_identical(out$df, tibble(x = c(3L, 2:3), y = c("c", "b", "c")))
+  expect_identical(out$named, c(x = 3, y = 2, z = 3))
+
+  out <- df
+  out[c(3, 1), ] <- df[1:2, ]
+  expect_identical(out, by_col(c(3, 1), df[1:2, ]))
+
+  out <- df
+  out[2:3, ] <- df[1, ]
+  expect_identical(out, by_col(2:3, df[1, ]))
+
+  out <- df
+  out[2, 24:1] <- df[1, 24:1]
+  expect_identical(out, by_col(2, df[1, ]))
+
+  out <- df
+  out[2, ] <- NA
+  expect_identical(out$int, c(1L, NA, 3L))
+  expect_identical(out$fct, factor(c("a", NA, "a"), levels = c("a", "b")))
+  expect_identical(out$lst, list(1, NULL, NULL))
+  expect_identical(out[c(1, 3), ], df[c(1, 3), ])
+
+  out <- df
+  out[4, ] <- df[2, ]
+  expect_identical(out[1:3, ], df)
+  expect_identical(out$chr, c("a", "b", "c", "b"))
+
+  out <- df
+  out[integer(), ] <- df[1, ]
+  expect_identical(out, df)
+  out[integer(), ] <- df[0, ]
+  expect_identical(out, df)
+
+  expect_identical(df, original)
+})
+
+test_that("[<- assigns rows of many columns of basic types", {
+  df <- tibble(
+    int = 1:3,
+    dbl = c(0.5, 1.5, 2.5),
+    chr = letters[1:3],
+    lgl = c(TRUE, FALSE, NA),
+    na = NA,
+    cpl = 1:3 + 1i,
+    raw = as.raw(1:3),
+    fct = factor(c("a", "b", "a")),
+    date = as.Date("2020-01-01") + 0:2,
+    dttm = as.POSIXct("2020-01-01", tz = "UTC") + 0:2,
+    named = c(x = 1, y = 2, z = 3),
+    mat = matrix(1:6, ncol = 2)
+  )
+  original <- df
+
+  out <- df
+  out[c(3, 1), ] <- df[1:2, ]
+  expected <- df
+  for (j in seq_along(df)) {
+    expected[c(3, 1), j] <- df[1:2, j]
+  }
+  expect_identical(out, expected)
+  expect_identical(out$int, c(2L, 2L, 1L))
+  expect_identical(out$fct, factor(c("b", "b", "a")))
+  expect_identical(out$mat, matrix(c(2L, 2L, 1L, 5L, 5L, 4L), ncol = 2))
+  expect_identical(out$named, c(x = 2, y = 2, z = 1))
+
+  out <- df
+  out[4:5, ] <- NA
+  expect_identical(out, df[c(1:3, NA, NA), ])
+
+  # Compatible types
+  value <- as.list(df[1, ])
+  value$int <- 7
+  value$dbl <- 8L
+  value$fct <- "b"
+  value$date <- as.POSIXct("2021-01-01", tz = "UTC")
+  value$na <- FALSE
+  out <- df
+  out[1, ] <- value
+  expect_identical(out$int, c(7L, 2:3))
+  expect_identical(out$dbl, c(8, 1.5, 2.5))
+  expect_identical(out$fct, factor(c("b", "b", "a")))
+  expect_identical(
+    out$date,
+    as.Date(c("2021-01-01", "2020-01-02", "2020-01-03"))
+  )
+  expect_identical(out$na, c(FALSE, NA, NA))
+
+  expect_identical(df, original)
+})
+
+test_that("[<- matches many columns by position and keeps attributes", {
+  df <- new_tibble(
+    set_names(as.list(1:20), c("a", "a", NA, "", letters[5:20])),
+    nrow = 1,
+    foo = "bar",
+    class = "sub"
+  )
+  value <- set_names(as.list(20:1), letters[20:1])
+
+  out <- df
+  out[1, ] <- value
+
+  expect_identical(lapply(seq_along(out), function(j) out[[j]]), as.list(20:1))
+  # The order depends on the version of vctrs
+  expect_mapequal(attributes(out), attributes(df))
+})
+
+test_that("[<- can change the type of logical columns among many", {
+  df <- new_tibble(set_names(as.list(1:20), letters[1:20]), nrow = 1)
+  df <- df[c(1, 1), ]
+  df$b <- NA
+  df$c <- NA
+  value <- set_names(as.list(1:20), letters[1:20])
+
+  out <- df
+  out[1, ] <- value
+  expect_identical(out$a, c(1L, 1L))
+  expect_identical(out$b, c(2L, NA))
+  expect_identical(out$c, c(3L, NA))
+
+  value$b <- "x"
+  value$c <- TRUE
+  out <- df
+  out[1, ] <- value
+  expect_identical(out$b, c("x", NA))
+  expect_identical(out$c, c(TRUE, NA))
+})
+
+test_that("[<- recycles each element when assigning to many columns", {
+  df <- new_tibble(set_names(rep(list(1:3), 20), letters[1:20]), nrow = 3)
+  value <- rep(list(0L), 20)
+  value[[5]] <- 8:9
+
+  out <- df
+  out[2:3, ] <- value
+  expect_identical(out$a, c(1L, 0L, 0L))
+  expect_identical(out$e, c(1L, 8L, 9L))
+
+  value[[5]] <- 7:9
+  expect_error(
+    df[2:3, ] <- value,
+    class = "tibble_error_assign_incompatible_size"
+  )
+})
+
+test_that("[<- reports the first offending column of many", {
+  df <- new_tibble(set_names(rep(list(1:3), 20), letters[1:20]), nrow = 3)
+  value <- as.list(1:20)
+  value[[11]] <- "x"
+  value[[7]] <- 1.5
+  original <- df
+
+  cnd <- expect_error(
+    df[2, ] <- value,
+    class = "tibble_error_assign_incompatible_type"
+  )
+  expect_identical(cnd$j, 7L)
+  expect_identical(cnd$name, "g")
+  expect_s3_class(cnd$parent, "vctrs_error_cast_lossy")
+  expect_identical(df, original)
+})
+
+test_that("[<- signals warnings of the columns once for many columns", {
+  local_bindings(
+    vec_cast.tibble_noisy.tibble_noisy = function(x, to, ...) {
+      warning("Noisy cast")
+      x
+    },
+    .env = global_env()
+  )
+  df <- new_tibble(set_names(rep(list(1:3), 20), letters[1:20]), nrow = 3)
+  df$b <- structure(1:3, class = "tibble_noisy")
+  value <- as.list(1:20)
+  value[[2]] <- structure(7L, class = "tibble_noisy", foo = "bar")
+  value[[12]] <- "x"
+
+  warnings <- character()
+  expect_error(
+    withCallingHandlers(
+      df[1, ] <- value,
+      warning = function(cnd) {
+        warnings <<- c(warnings, conditionMessage(cnd))
+        invokeRestart("muffleWarning")
+      }
+    ),
+    class = "tibble_error_assign_incompatible_type"
+  )
+  expect_identical(warnings, "Noisy cast")
+})
+
+test_that("[<- shows warnings that appear only once for many columns", {
+  local_options(rlib_warning_verbosity = "default")
+  local_bindings(
+    vec_cast.tibble_once.tibble_once = function(x, to, ...) {
+      warn("Once", .frequency = "once", .frequency_id = "tibble_once")
+      x
+    },
+    .env = global_env()
+  )
+  reset_warning_verbosity("tibble_once")
+  df <- new_tibble(set_names(rep(list(1:3), 20), letters[1:20]), nrow = 3)
+  df$b <- structure(1:3, class = "tibble_once")
+  value <- as.list(1:20)
+  value[[2]] <- structure(7L, class = "tibble_once", foo = "bar")
+
+  expect_warning(df[1, ] <- value, "Once")
+  expect_no_warning(df[2, ] <- value)
+  expect_identical(unclass(df$b), c(7L, 7L, 3L))
+})
+
+test_that("[<- keeps results and errors for unusual columns among many", {
+  df <- new_tibble(set_names(rep(list(1:2), 12), letters[1:12]), nrow = 2)
+  value <- as.list(12:1)
+
+  # Classed arrays
+  df$b <- structure(c(1, 2, 3, 4), dim = c(2L, 2L), class = "Date")
+  value[[2]] <- structure(c(8, 9), dim = c(1L, 2L), class = "Date")
+  out <- df
+  out[1, ] <- value
+  expect_identical(
+    out$b,
+    structure(c(8, 2, 9, 4), dim = c(2L, 2L), class = "Date")
+  )
+  expect_identical(out$l, c(1L, 2L))
+
+  value[[2]] <- 1L
+  cnd <- expect_error(
+    out[1, ] <- value,
+    class = "tibble_error_assign_incompatible_type"
+  )
+  expect_identical(cnd$name, "b")
+
+  # Corrupt factor
+  df$b <- structure(1:2, levels = 1:2, class = "factor")
+  value[[2]] <- df$b[1]
+  expect_error(df[1, ] <- value, "corrupt factor")
+  value[[2]] <- NA
+  expect_error(df[1, ] <- value, "corrupt factor")
+})
+
+test_that("[<- keeps the row names of long tibbles with many columns", {
+  df <- new_tibble(set_names(rep(list(1:1000), 12), letters[1:12]), nrow = 1000)
+  df[2, ] <- as.list(1:12)
+
+  expect_identical(.row_names_info(df, 0L), c(NA, -1000L))
+  expect_identical(df$l[1:3], c(1L, 12L, 3L))
+})
+
 test_that("[[ fails for a matrix as column subscript", {
   tbl <- tibble(a = 1:2, b = 3:4)
 
@@ -1647,4 +1923,80 @@ test_that("[[ fails for a matrix as column subscript", {
   expect_error(tbl[[matrix(1)]], class = "lifecycle_error_deprecated")
   expect_identical(tbl[[c(name = "a")]], 1:2)
   expect_identical(tbl[[c(name = 2)]], 3:4)
+})
+
+# Errors in the shortcut are silent, the loop would give the same result
+test_that("tbl_subassign_row_all() assigns by position for all basic types", {
+  x <- list(
+    lgl = c(TRUE, FALSE, NA),
+    int = 1:3,
+    dbl = c(0.5, 1.5, 2.5),
+    cpl = 1:3 + 1i,
+    chr = letters[1:3],
+    raw = as.raw(1:3),
+    fct = factor(c("a", "b", "a")),
+    date = as.Date("2020-01-01") + 0:2,
+    dttm = as.POSIXct("2020-01-01", tz = "UTC") + 0:2,
+    mat = matrix(1:6, ncol = 2),
+    int2 = 4:6,
+    int3 = 7:9
+  )
+  value <- map(x, vec_slice, 3:2)
+  expected <- unname(map(x, vec_slice, c(3L, 2L, 2L)))
+
+  x_names <- c("a", "a", NA, "", letters[5:10], "k", "l")
+  value_names <- list(
+    names(x),
+    x_names,
+    # Integer columns swapped, assigning by name would succeed
+    c(x_names[1:10], "l", "k"),
+    rep("", 12),
+    rep(NA_character_, 12),
+    NULL
+  )
+
+  for (nms in list(names(x), x_names)) {
+    for (value_nms in value_names) {
+      names(x) <- nms
+      attr(x, "row.names") <- .set_row_names(3L)
+      names(value) <- value_nms
+
+      out <- tbl_subassign_row_all(x, c(1L, 3L), value)
+      expect_false(is.null(out))
+      expect_identical(map(seq_along(out), function(j) out[[j]]), expected)
+      expect_identical(attributes(out), attributes(x))
+    }
+  }
+})
+
+test_that("tbl_subassign_row_all() returns NULL if the loop must run", {
+  x <- set_names(rep(list(1:3), 12), letters[1:12])
+  value <- as.list(1:12)
+  assign_with <- function(x_col, value_col, i = 1L) {
+    x[[2]] <- x_col
+    value[[2]] <- value_col
+    tbl_subassign_row_all(x, i, value)
+  }
+  expect_false(is.null(assign_with(1:3, 4L)))
+
+  # Types with methods
+  expect_null(assign_with(list(1, 2, 3), list(4)))
+  expect_null(assign_with(tibble(a = 1:3), tibble(a = 4L)))
+  expect_null(assign_with(factor(1:3, ordered = TRUE), NA))
+  expect_null(assign_with(structure(1:3, class = "foo"), 4L))
+  expect_null(assign_with(1:3, structure(4L, class = "foo")))
+  expect_null(assign_with(structure(1:3, dim = 3L, class = "Date"), NA))
+  expect_null(assign_with(structure(1:3, levels = 1:3, class = "factor"), NA))
+
+  # Change of the type
+  expect_null(assign_with(NA[c(1, 1, 1)], 4L))
+
+  # Different sizes
+  expect_null(assign_with(1:3, 4:5, i = 1:2))
+  expect_null(assign_with(1:2, 4L))
+
+  # Errors
+  expect_null(assign_with(1:3, "a"))
+  expect_null(assign_with(1:3, 1.5))
+  expect_null(assign_with(1:3, 4L, i = 4L))
 })

@@ -276,6 +276,15 @@ tbl_expand_to_nrow <- function(x, i, call = caller_env()) {
 tbl_subassign_row <- function(x, i, value, i_arg, value_arg, call) {
   recycled_value <- vectbl_recycle_rhs_cols(value, length(x), call)
 
+  # Avoid the overhead of one `vec_assign()` call per column.
+  # The setup only pays off for more than a few columns.
+  if (length(x) >= 8L) {
+    xo <- tbl_subassign_row_all(x, i, recycled_value)
+    if (!is.null(xo)) {
+      return(xo)
+    }
+  }
+
   withCallingHandlers(
     for (j in seq_along(x)) {
       x[[j]] <- vectbl_assign(x[[j]], i, recycled_value[[j]])
@@ -295,6 +304,42 @@ tbl_subassign_row <- function(x, i, value, i_arg, value_arg, call) {
     }
   )
 
+  x
+}
+
+# Shortcut for `tbl_subassign_row()`: assigns to all columns in one call.
+# Returns `NULL` if this isn't possible.
+# This includes all errors, so that the caller finds the offending column.
+tbl_subassign_row_all <- function(x, i, value) {
+  if (!.Call(`tibble_can_assign_rows`, x, value)) {
+    return(NULL)
+  }
+
+  n <- vec_size(x[[1L]])
+  n_value <- vec_size(value[[1L]])
+
+  # `vec_assign()` matches columns by name, but we need to match by position
+  names <- list(names = as.character(seq_along(x)))
+  xo <- x
+  attributes(xo) <- names
+  attributes(value) <- names
+
+  xo <- tryCatch(
+    vec_assign(
+      new_data_frame(xo, n = n),
+      i,
+      new_data_frame(value, n = n_value)
+    ),
+    error = function(cnd) NULL
+  )
+
+  if (is.null(xo)) {
+    return(NULL)
+  }
+
+  # Keeps the attributes of `x`.
+  # Copying them would expand the compact row names.
+  x[] <- xo
   x
 }
 
