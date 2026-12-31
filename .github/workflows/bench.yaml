@@ -4,8 +4,10 @@
 on:
   pull_request:
     # No `branches` filter, so that a pull request that is stacked on the branch of another one runs too.
-    # `edited` is for a new base branch, see the `if` of the jobs.
-    types: [opened, synchronize, reopened, edited]
+    # Without `edited`: a change of the description would start a run that skips its jobs,
+    # and the pull request then shows that run instead of the one with the results.
+    # After a change of the base branch, the next push compares with the new one.
+    types: [opened, synchronize, reopened]
     paths:
       - R/**
       - src/**
@@ -34,19 +36,13 @@ permissions:
   contents: read
   pull-requests: read # for the base branch
 
-# One run per pull request.
-# A run for a new title or description skips its jobs,
-# and needs a group of its own because it would cancel a running benchmark otherwise.
+# One run per pull request
 concurrency:
-  group: >-
-    ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}${{
-    github.event.action == 'edited' && github.event.changes.base.ref.from == null
-    && format('-ignored-{0}', github.run_id) || '' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   bench:
-    if: github.event.action != 'edited' || github.event.changes.base.ref.from != null
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30 # the benchmark takes about 5 minutes for three refs
 
@@ -176,7 +172,6 @@ jobs:
           path: compare-out
 
   coverage:
-    if: github.event.action != 'edited' || github.event.changes.base.ref.from != null
     runs-on: ubuntu-26.04
     timeout-minutes: 15
 
