@@ -1,15 +1,7 @@
 #' @rdname subsetting
 #' @export
 `$<-.tbl_df` <- function(x, name, value) {
-  tbl_subassign(
-    x,
-    i = NULL,
-    as_string(name),
-    list(value),
-    i_arg = NULL,
-    j_arg = name,
-    value_arg = substitute(value)
-  )
+  tbl_set_col(x, as_string(name), value, value_arg = substitute(value))
 }
 
 #' @rdname subsetting
@@ -40,6 +32,10 @@
 
   if (is.object(j)) {
     j <- vectbl_as_col_subscript2(j, j_arg, assign = TRUE)
+  }
+
+  if (is.null(i) && is_plain_vector(j) && is_string(j)) {
+    return(tbl_set_col(x, j, value, value_arg, target = x))
   }
 
   # Side effect: check scalar

@@ -1,6 +1,7 @@
 #' Main function for subset assignment
 #'
-#' Powers $<-, [[<- and [<- for tibbles.
+#' Powers [[<- and [<- for tibbles.
+#' `$<-`, and `[[<-` for a column given by name, use `tbl_set_col()`.
 #'
 #' @param x A tibble.
 #' @param i An integer vector, or `NULL` to replace all rows.
@@ -105,6 +106,84 @@ tbl_subassign <- function(
   }
 
   vectbl_restore(xo, x)
+}
+
+# Same as `tbl_subassign()` for one column by name: replaces, adds or removes it.
+# The caller must check `name` with `is_string()`, which also excludes `NA`.
+# Columns are looked up in `target`,
+# which matters for subclasses with a `names()` method.
+tbl_set_col <- function(
+  x,
+  name,
+  value,
+  value_arg,
+  target = xo,
+  call = caller_env()
+) {
+  # Evaluate `x` before `value`, and `value` before `name`
+  nrow <- fast_nrow(x)
+  xo <- unclass(x)
+  force(value)
+
+  j <- match(name, names(target))
+  new <- is.na(j)
+  if (new) {
+    j <- length(target) + 1L
+  }
+
+  value <- vectbl_recycle_col(value, xo, value_arg, call)
+
+  # Grow and remove in the same way as `tbl_subassign_col()`,
+  # to keep the order of the attributes, which matters for hashes
+  if (new) {
+    length(xo) <- j
+    names(xo)[j] <- name
+  }
+
+  if (is.null(value)) {
+    xo <- xo[-j]
+  } else {
+    xo[[j]] <- value
+  }
+
+  # Can be destroyed by setting length
+  attr(xo, "row.names") <- .set_row_names(nrow)
+  vectbl_restore(xo, x)
+}
+
+# The first checks avoid the cost of the condition handlers and of calling vctrs.
+# They must not call vctrs for classed values,
+# because each call can run a slow `vec_proxy()` method.
+vectbl_recycle_col <- function(value, xo, value_arg, call) {
+  if (is.null(value)) {
+    return(NULL)
+  }
+
+  if (is_plain_vector(value)) {
+    nrow <- fast_nrow(xo)
+    size <- length(value)
+    if (size == nrow) {
+      return(value)
+    } else if (size == 1L) {
+      return(vec_recycle(value, nrow))
+    }
+  }
+
+  # Same call as in `tbl_subassign()`, it is part of the parent error
+  value <- list(value)
+  value <- vectbl_recycle_rhs_rows(
+    value,
+    fast_nrow(xo),
+    i_arg = NULL,
+    value_arg,
+    call
+  )
+  value[[1]]
+}
+
+# Is this an atomic vector or a list without any attributes?
+is_plain_vector <- function(x) {
+  (is.atomic(x) || typeof(x) == "list") && is.null(attributes(x))
 }
 
 vectbl_recycle_rhs_rows <- function(value, nrow, i_arg, value_arg, call) {
