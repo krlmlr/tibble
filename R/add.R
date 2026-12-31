@@ -53,7 +53,7 @@ add_row <- function(.data, ..., .before = NULL, .after = NULL) {
     df <- tibble(...)
   }
 
-  extra_vars <- setdiff(names(df), names(.data))
+  extra_vars <- unique(names(df)[!(names(df) %in% names(.data))])
   if (has_length(extra_vars)) {
     abort_incompatible_new_rows(extra_vars)
   }
@@ -159,13 +159,19 @@ add_column <- function(
 
   if (nrow(df) != nrow(.data)) {
     if (nrow(df) == 1) {
-      df <- df[rep(1L, nrow(.data)), ]
+      df <- vec_recycle(df, nrow(.data))
     } else {
       abort_incompatible_new_cols(nrow(.data), df)
     }
   }
 
   pos <- pos_from_before_after_names(.before, .after, colnames(.data))
+
+  # `[<-.data.frame` changes names, methods for subclasses can do anything,
+  # and `[` raises the errors for invalid positions.
+  if (identical(oldClass(.data), tibble_class) && is_whole_number(pos)) {
+    return(insert_columns(.data, df, pos, .name_repair))
+  }
 
   end_pos <- ncol(.data) + seq_len(ncol(df))
 
@@ -182,8 +188,28 @@ add_column <- function(
   vectbl_restore(out, .data)
 }
 
+# Works on bare lists, to avoid the cost of `[` and `[<-` for data frames.
+# Doesn't call methods, `data` must be a tibble or a data frame without subclass.
+# `cols` must be a named list of vectors with as many rows as `data`.
+insert_columns <- function(data, cols, pos, .name_repair, call = caller_env()) {
+  xo <- unclass(data)
+
+  out <- c(xo[seq_len(pos)], unclass(cols), xo[seq2(pos + 1L, length(xo))])
+  out <- set_repaired_names(out, repair_hint = TRUE, .name_repair, call = call)
+  attr(out, "row.names") <- .set_row_names(fast_nrow(data))
+  if (identical(oldClass(data), "data.frame")) {
+    # `[.data.frame` puts the class before the other attributes,
+    # and their order affects `identical(attrib.as.set = FALSE)` and hashes.
+    class(out) <- "data.frame"
+  }
+  vectbl_restore(out, data)
+}
 
 # helpers -----------------------------------------------------------------
+
+is_whole_number <- function(x) {
+  is.numeric(x) && !is.na(x) && x == trunc(x)
+}
 
 pos_from_before_after_names <- function(
   before,

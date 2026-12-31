@@ -430,6 +430,63 @@ test_that("as_tibble() can convert row names for zero-row tibbles", {
   expect_identical(unclass(tbl_df), unclass(df))
 })
 
+test_that("as_tibble() supports any name in `rownames =` that isn't empty", {
+  df <- data.frame(a = 1:2, row.names = c("x", "y"))
+
+  expect_named(as_tibble(df, rownames = "a"), c("a", "a"))
+  expect_named(as_tibble(df, rownames = "..1"), c("..1", "a"))
+  expect_named(as_tibble(df, rownames = c(n = "id")), c("id", "a"))
+  expect_snapshot(error = TRUE, {
+    as_tibble(df, rownames = "")
+    as_tibble(df, rownames = 1)
+  })
+})
+
+test_that("as_tibble() keeps the order of attributes with `rownames =`", {
+  with_attributes <- function(...) {
+    out <- list(a = 1:2)
+    attributes(out) <- list(names = "a", row.names = 1:2, ...)
+    out
+  }
+  df_before <- with_attributes(foo = "x", class = "data.frame")
+  df_after <- with_attributes(class = "data.frame", foo = "x")
+  tbl_before <- with_attributes(foo = "x", class = tibble_class)
+  tbl_after <- with_attributes(class = tibble_class, foo = "x")
+
+  class_last <- c("names", "row.names", "foo", "class")
+
+  expect_identical(
+    names(attributes(as_tibble(df_before, rownames = "id"))),
+    class_last
+  )
+  expect_identical(
+    names(attributes(as_tibble(df_after, rownames = "id"))),
+    class_last
+  )
+  expect_identical(
+    names(attributes(as_tibble(tbl_before, rownames = "id"))),
+    class_last
+  )
+  expect_identical(
+    names(attributes(as_tibble(tbl_after, rownames = "id"))),
+    class_last
+  )
+})
+
+test_that("as_tibble() checks the size with `rownames =` and `.rows =`", {
+  no_cols <- data.frame(row.names = c("x", "y", "z"))
+  expect_error(
+    as_tibble(no_cols, rownames = "id", .rows = 2),
+    class = "tibble_error"
+  )
+
+  no_cols <- data.frame(row.names = "x")
+  expect_identical(
+    as_tibble(no_cols, rownames = "id", .rows = 2),
+    tibble(id = c("x", "x"))
+  )
+})
+
 test_that("as_tibble() converts implicit row names when `rownames =` is passed", {
   df <- data.frame(a = 1:3, b = 2:4)
   expect_equal(

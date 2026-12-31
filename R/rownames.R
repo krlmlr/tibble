@@ -65,7 +65,7 @@ rownames_to_column <- function(.data, var = "rowname") {
   # Side effect: check unique names
   repaired_names(c(unique(names2(df)), var), repair_hint = FALSE)
 
-  new_df <- add_column(df, !!var := rownames(df), .before = 1)
+  new_df <- prepend_column(df, var, rownames(df))
   remove_rownames(new_df)
 }
 
@@ -80,8 +80,26 @@ rowid_to_column <- function(.data, var = "rowid") {
   # Side effect: check unique names
   repaired_names(c(unique(names2(df)), var), repair_hint = FALSE)
 
-  new_df <- add_column(df, !!var := seq_len(nrow(df)), .before = 1)
+  new_df <- prepend_column(df, var, seq_len(nrow(df)))
   remove_rownames(new_df)
+}
+
+# Avoids the cost of `tibble()` in `add_column()`,
+# which raises the errors and calls the methods for subclasses.
+# `value` must be a vector with as many elements as `data` has rows.
+prepend_column <- function(data, name, value) {
+  class <- oldClass(data)
+
+  if (
+    (identical(class, "data.frame") || identical(class, tibble_class)) &&
+      is_bare_character(name, 1L) &&
+      needs_no_repair(c(name, names2(data)), "check_unique")
+  ) {
+    cols <- set_names(list(value), name)
+    insert_columns(data, cols, 0L, "check_unique")
+  } else {
+    add_column(data, !!name := value, .before = 1)
+  }
 }
 
 #' @rdname rownames
