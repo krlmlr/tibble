@@ -57,8 +57,8 @@ The following overview contains example values for each type:
     #> $ `named list`  <named list> 1
     #> $ factor        <fct> A
     #> $ ordered       <ord> a
-    #> $ Date          <date> 2026-12-28
-    #> $ POSIXt        <dttm> 2026-12-28 05:57:01
+    #> $ Date          <date> 2026-12-31
+    #> $ POSIXt        <dttm> 2026-12-31 13:15:13
     #> $ difftime      <drtn> 1 secs
     #> $ hms           <time> 00:00:01
     #> $ integer64     <int64> 10000000000
@@ -99,6 +99,6 @@ pillar:::type_sum.default
 #>             "sym"
 #>         }, typeof(x))
 #> }
-#> <bytecode: 0x556db58bc9a0>
+#> <bytecode: 0x5582b69b8500>
 #> <environment: namespace:pillar>
 ```
