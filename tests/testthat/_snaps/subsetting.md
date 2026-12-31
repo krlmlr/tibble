@@ -1023,3 +1023,71 @@
       Caused by error in `vectbl_recycle_rhs_rows()`:
       ! Can't recycle input of size 0 to size 3.
 
+# [[ counts empty and named arguments
+
+    Code
+      df[["a", ]]
+    Condition
+      Error in `df[["a", ]]`:
+      ! Subscript can't be missing for tibbles in `[[`.
+    Code
+      df[[, "a"]]
+    Condition
+      Error in `df[[, "a"]]`:
+      ! Subscript can't be missing for tibbles in `[[`.
+    Code
+      df[[j = "a"]]
+    Condition
+      Error in `df[[j = "a"]]`:
+      ! Subscript can't be missing for tibbles in `[[`.
+    Code
+      df[[exact = TRUE]]
+    Condition
+      Error in `df[[exact = TRUE]]`:
+      ! Subscript can't be missing for tibbles in `[[`.
+    Code
+      wrapper_one(df)
+    Condition
+      Error in `x[[i]]`:
+      ! Subscript can't be missing for tibbles in `[[`.
+    Code
+      wrapper(df, "a")
+    Condition
+      Error in `x[[i, j]]`:
+      ! Subscript can't be missing for tibbles in `[[`.
+
+# [<- and [[<- mention the assignment for bad subscripts
+
+    Code
+      df[[4, "a"]] <- 1L
+    Condition
+      Error in `[[<-`:
+      ! Can't assign to rows past the end.
+      i Location 4 doesn't exist.
+      i There are only 3 rows.
+    Code
+      df[[1.5, "a"]] <- 1L
+    Condition
+      Error in `[[<-`:
+      ! Can't assign row with `1.5`.
+      x Can't convert from `i` <double> to <integer> due to loss of precision.
+    Code
+      df[[NA, "a"]] <- 1L
+    Condition
+      Error in `[[<-`:
+      ! Can't assign row with `NA`.
+      x Subscript `NA` must be a location, not an integer `NA`.
+    Code
+      df[c(TRUE, NA)] <- 1L
+    Condition
+      Error in `[<-`:
+      ! Can't assign columns with `c(TRUE, NA)`.
+      x Subscript `c(TRUE, NA)` can't contain missing values.
+      x It has a missing value at location 2.
+    Code
+      df[c(TRUE, FALSE, TRUE)] <- 1L
+    Condition
+      Error in `[<-`:
+      ! Can't assign columns with `c(TRUE, FALSE, TRUE)`.
+      x Logical subscript `c(TRUE, FALSE, TRUE)` must be size 1 or 2, not 3.
+

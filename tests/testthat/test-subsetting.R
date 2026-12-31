@@ -1451,3 +1451,200 @@ test_that("[.tbl_df slices the rows of all column types", {
     )
   )
 })
+
+test_that("[[ counts empty and named arguments", {
+  df <- tibble(a = 1:3, b = letters[1:3])
+  wrapper <- function(x, i, j) x[[i, j]]
+  wrapper_one <- function(x, i) x[[i]]
+
+  expect_identical(df[[i = "a"]], 1:3)
+  expect_identical(do.call(`[[`, list(df, "a")), 1:3)
+  expect_identical(do.call(`[[`, list(df, 2L, "a")), 2L)
+  expect_identical(lapply(list(df), `[[`, "b"), list(letters[1:3]))
+  expect_identical(wrapper_one(df, "a"), 1:3)
+  expect_identical(wrapper(df, 2, "a"), 2L)
+
+  expect_snapshot(error = TRUE, {
+    df[["a", ]]
+    df[[, "a"]]
+    df[[j = "a"]]
+    df[[exact = TRUE]]
+    wrapper_one(df)
+    wrapper(df, "a")
+  })
+  expect_warning(expect_identical(df[["a", exact = FALSE]], 1:3), "ignored")
+})
+
+test_that("[[ evaluates the subscripts once, rows first", {
+  df <- tibble(a = 1:3)
+  seen <- character()
+  see <- function(name, value) {
+    seen <<- c(seen, name)
+    value
+  }
+
+  expect_identical(df[[see("i", 2), see("j", "a")]], 2L)
+  expect_identical(seen, c("i", "j"))
+
+  seen <- character()
+  expect_error(df[[see("i", 4), see("j", "a")]])
+  expect_identical(seen, "i")
+
+  seen <- character()
+  expect_identical(df[[see("i", "a")]], 1:3)
+  expect_null(df[[see("i", "x")]])
+  expect_identical(seen, c("i", "i"))
+})
+
+test_that("[[ keeps errors raised while evaluating the row subscript", {
+  df <- tibble(a = 1:3)
+
+  # Evaluating the subscript isn't about the rows of `df`
+  cnd <- expect_error(
+    df[[vctrs::vec_as_location(5, 2), "a"]],
+    class = "vctrs_error_subscript_oob"
+  )
+  expect_null(cnd$subscript_elt)
+})
+
+test_that("[ and [[ use the first of several columns with the same name", {
+  df <- new_tibble(list(a = 1, a = 2, x = 3, x = 4, "NA" = 5), nrow = 1L)
+  attr(df, "names") <- c("a", "a", "", NA, "NA")
+
+  expect_identical(unname(as.list(df["a"])), list(1))
+  expect_identical(unname(as.list(df[c("a", "a")])), list(1, 1))
+  expect_identical(unname(as.list(df["NA"])), list(5))
+  expect_identical(df[["a"]], 1)
+  expect_identical(df[["NA"]], 5)
+
+  expect_error(df[""], class = "vctrs_error_subscript_type")
+  expect_error(df[c("a", "")], class = "vctrs_error_subscript_type")
+  expect_error(df[NA_character_], class = "vctrs_error_subscript_type")
+  expect_error(df[c("a", NA)], class = "vctrs_error_subscript_type")
+  expect_error(df[[NA_character_]], class = "vctrs_error_subscript_type")
+})
+
+test_that("[ matches column names across encodings", {
+  utf8 <- "\u00e4"
+  latin1 <- iconv(utf8, "UTF-8", "latin1")
+
+  df <- tibble(1, b = 2, .name_repair = ~ c(utf8, "b"))
+  expect_identical(df[latin1], df[1])
+  expect_identical(df[c("b", latin1)], df[2:1])
+
+  df <- tibble(1, b = 2, .name_repair = ~ c(latin1, "b"))
+  expect_identical(df[utf8], df[1])
+})
+
+test_that("[ and [[ check numeric subscripts", {
+  df <- tibble(a = 1:3, b = 4:6, c = 7:9)
+
+  for (bad in list(1.5, 1 + 1e-12, 2^31, 2^53, Inf, -Inf, -1.5)) {
+    expect_error(df[bad], class = "vctrs_error_subscript")
+    expect_error(df[[bad]], class = "vctrs_error_subscript")
+    expect_error(df[[bad, "a"]], class = "vctrs_error_subscript")
+  }
+  for (bad in list(1.5, c(1, 1.5), c(1, -1), c(-1, 1), c(-1, NA))) {
+    expect_error(df[bad, ], class = "vctrs_error_subscript")
+    expect_error(df[bad], class = "vctrs_error_subscript")
+  }
+  for (bad in list(0, -0, -1, 4L, NA, NA_real_, NaN, 1:2, TRUE)) {
+    expect_error(df[[bad, "a"]], class = "vctrs_error_subscript")
+  }
+
+  expect_identical(df[c(0, -0)], df[integer()])
+  expect_identical(df[c(-0, 2), ], df[2, ])
+  expect_identical(df[c(-0, -2)], df[c("a", "c")])
+  expect_identical(df[c(-2, -2), ], df[c(1, 3), ])
+  expect_identical(df[c(NaN, 1), ], df[c(NA, 1), ])
+  expect_identical(
+    df[c(2, 2, 1), ],
+    tibble(a = c(2L, 2:1), b = a + 3L, c = a + 6L)
+  )
+  expect_identical(df[-(1:3), ], df[0, ])
+})
+
+test_that("[ and [[ ignore attributes of subscripts", {
+  df <- tibble(a = 1:3, b = 4:6)
+  rows <- tibble(a = c(1L, 3L), b = c(4L, 6L))
+
+  expect_identical(df[c(x = 1, y = 3), ], rows)
+  expect_identical(df[c(x = -2), ], rows)
+  expect_identical(df[c(x = TRUE, y = FALSE, z = TRUE), ], rows)
+  expect_identical(df[structure(c(1L, 3L), foo = "bar"), ], rows)
+  expect_identical(df[array(c(1, 3)), ], rows)
+  expect_identical(df[c(x = "b", y = "a")], df[2:1])
+  expect_identical(df[c(x = 2)], df["b"])
+  expect_identical(df[[c(x = "b")]], 4:6)
+  expect_identical(df[[c(x = 2), "b"]], 5L)
+  expect_identical(df[factor("b")], df["b"])
+})
+
+test_that("[ with a one-column matrix of rows is deprecated", {
+  scoped_lifecycle_errors()
+  df <- tibble(a = 1:3)
+
+  expect_error(df[matrix(1:2), ], class = "lifecycle_error_deprecated")
+  expect_error(
+    df[matrix(c(TRUE, FALSE, TRUE)), ],
+    class = "lifecycle_error_deprecated"
+  )
+})
+
+test_that("[ supports negative and logical rows for any number of rows", {
+  for (n in c(1L, 2L, 999:1002)) {
+    df <- tibble(a = seq_len(n))
+    keep <- df$a %% 2L == 0L
+
+    expect_identical(df[-1, ], tibble(a = seq_len(n)[-1]))
+    expect_identical(df[-n:-1, ], tibble(a = integer()))
+    expect_identical(df[-which(!keep), ], tibble(a = df$a[keep]))
+    expect_identical(df[keep, ], tibble(a = df$a[keep]))
+    expect_identical(df[TRUE, ], df)
+    expect_identical(df[c(NA, keep[-1]), ]$a, c(NA, df$a[-1][keep[-1]]))
+    expect_error(df[rep(TRUE, n + 1L), ], class = "vctrs_error_subscript_size")
+    expect_error(df[c(-1, NA), ], class = "vctrs_error_subscript")
+  }
+})
+
+test_that("[ does not change the subscripts", {
+  df <- tibble(a = 1:3, b = 4:6)
+  i <- c(x = 1L, y = 2L)
+  j <- 1:2
+
+  df[i, j]
+  df[[i[1], "a"]]
+  df2 <- df
+  df2[j] <- list(1, 2)
+
+  expect_identical(i, c(x = 1L, y = 2L))
+  expect_identical(j, 1:2)
+  expect_identical(df, tibble(a = 1:3, b = 4:6))
+})
+
+test_that("[<- and [[<- mention the assignment for bad subscripts", {
+  df <- tibble(a = 1:3, b = 4:6)
+
+  expect_snapshot(error = TRUE, {
+    df[[4, "a"]] <- 1L
+    df[[1.5, "a"]] <- 1L
+    df[[NA, "a"]] <- 1L
+    df[c(TRUE, NA)] <- 1L
+    df[c(TRUE, FALSE, TRUE)] <- 1L
+  })
+
+  df[[c(x = 2), "a"]] <- 0L
+  expect_identical(df$a, c(1L, 0L, 3L))
+  df[c(FALSE, TRUE)] <- 0L
+  expect_identical(df$b, rep(0L, 3))
+})
+
+test_that("[[ fails for a matrix as column subscript", {
+  tbl <- tibble(a = 1:2, b = 3:4)
+
+  expect_error(tbl[[matrix("a")]], class = "lifecycle_error_deprecated")
+  expect_error(tbl[[matrix(1L)]], class = "lifecycle_error_deprecated")
+  expect_error(tbl[[matrix(1)]], class = "lifecycle_error_deprecated")
+  expect_identical(tbl[[c(name = "a")]], 1:2)
+  expect_identical(tbl[[c(name = 2)]], 3:4)
+})
