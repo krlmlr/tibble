@@ -146,35 +146,58 @@ turn_frame_data_into_tibble <- function(names, rest, call = caller_env()) {
     return(new_tibble(list(), nrow = 0))
   }
 
-  nrow <- length(rest) / length(names)
-  dim(rest) <- c(length(names), nrow)
-  dimnames(rest) <- list(names, NULL)
+  if (length(rest) == 0) {
+    # Can't decide on type in absence of data, `rest` is unspecified
+    frame_col <- rep_along(names, list(rest))
+    names(frame_col) <- names
+    return(new_tibble(frame_col, nrow = 0))
+  }
 
-  frame_mat <- t(rest)
-  frame_col <- turn_matrix_into_column_list(frame_mat, call)
+  ncol <- length(names)
+  nrow <- length(rest) / ncol
+
+  frame_col <- vector("list", length = ncol)
+  names(frame_col) <- names
+
+  # if a column has a cell that isn't a scalar, keep it unchanged (does not unlist)
+  for (i in seq_len(ncol)) {
+    col <- rest[seq.int(i, by = ncol, length.out = nrow)]
+
+    if (!has_only_scalars(col)) {
+      frame_col[[i]] <- col
+    } else {
+      subclass_tribble_c_errors(
+        names[[i]],
+        frame_col[[i]] <- unname(vec_c(!!!unname(col))),
+        call
+      )
+    }
+  }
 
   new_tibble(frame_col, nrow = nrow)
 }
 
-turn_matrix_into_column_list <- function(frame_mat, call) {
-  frame_col <- vector("list", length = ncol(frame_mat))
-  names(frame_col) <- colnames(frame_mat)
-
-  # if a frame_mat's col is a list column, keep it unchanged (does not unlist)
-  for (i in seq_len(ncol(frame_mat))) {
-    col <- frame_mat[, i]
-
-    if (inherits(col, "list") && !some(col, needs_list_col)) {
-      subclass_tribble_c_errors(
-        names(frame_col)[[i]],
-        col <- vec_c(!!!unname(col)),
-        call
-      )
-    }
-
-    frame_col[[i]] <- unname(col)
+# Same as `!some(x, needs_list_col)` for a nonempty bare list, checks all elements at once
+has_only_scalars <- function(x) {
+  # List columns are usually found with the first cell
+  if (needs_list_col(x[[1L]])) {
+    return(FALSE)
   }
-  return(frame_col)
+  if (length(x) == 1L) {
+    return(TRUE)
+  }
+
+  if (any(vapply(x, is.list, NA))) {
+    return(FALSE)
+  }
+  if (!vctrs::list_all_vectors(x)) {
+    return(FALSE)
+  }
+  if (list_any_long(x)) {
+    return(!some(x, needs_list_col))
+  }
+
+  all(vctrs::list_sizes(x) == 1L)
 }
 
 turn_frame_data_into_frame_matrix <- function(
@@ -182,8 +205,8 @@ turn_frame_data_into_frame_matrix <- function(
   rest,
   call = caller_env()
 ) {
-  list_cols <- which(map_lgl(rest, needs_list_col))
-  if (has_length(list_cols)) {
+  if (length(rest) > 0 && !has_only_scalars(rest)) {
+    list_cols <- which(map_lgl(rest, needs_list_col))
     abort_frame_matrix_list(list_cols, call)
   }
 

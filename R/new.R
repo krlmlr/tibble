@@ -137,8 +137,33 @@ check_minimal_names <- function(x) {
   invisible(x)
 }
 
+# Same as `map_int(x, vec_size)`, checks all elements at once
 col_lengths <- function(x) {
-  map_int(x, vec_size)
+  # For few columns, the setup below costs more than it saves.
+  # `length(x)` could call a method.
+  if (length(unclass(x)) < 5L) {
+    return(map_int(x, vec_size))
+  }
+
+  # `map_int()` also dispatches on `as.list()`
+  cols <- if (is.object(x)) as.list(x) else x
+
+  if (!is_plain_list(cols) || list_any_long(cols)) {
+    return(map_int(x, vec_size))
+  }
+
+  # Checking with `list_all_vectors()` first is too slow for columns with a class
+  sizes <- tryCatch(
+    vctrs::list_sizes(cols),
+    vctrs_error_scalar_type = function(cnd) NULL
+  )
+  if (is.null(sizes)) {
+    # Raises the error with the original message and call
+    return(map_int(x, vec_size))
+  }
+
+  names(sizes) <- names(x)
+  sizes
 }
 
 validate_nrow <- function(names, lengths, nrow) {

@@ -378,3 +378,103 @@ test_that("output test", {
     new_tibble(as.list(1:3))
   })
 })
+
+test_that("col_lengths() returns the size of each column", {
+  x <- list(
+    a = 1:3,
+    b = NULL,
+    data.frame(x = 1:2),
+    d = matrix(1:4, 1),
+    e = new_rcrd(list(x = 1:2)),
+    f = as.POSIXlt(c("2020-01-01", "2020-01-02"), tz = "UTC"),
+    g = list()
+  )
+  sizes <- c(a = 3L, b = 0L, 2L, d = 1L, e = 2L, f = 2L, g = 0L)
+  expect_identical(col_lengths(x), sizes)
+  expect_identical(col_lengths(x[-2]), sizes[-2])
+  expect_identical(col_lengths(unname(x[-2])), unname(sizes[-2]))
+  expect_identical(col_lengths(x[1:3]), sizes[1:3])
+  expect_identical(col_lengths(list()), integer())
+})
+
+test_that("col_lengths() supports classed lists and arrays", {
+  expect_identical(col_lengths(tibble(a = 1:2, b = 3:4)), c(a = 2L, b = 2L))
+  expect_identical(
+    col_lengths(vctrs::list_of(a = 1:2, b = 1L)),
+    c(a = 2L, b = 1L)
+  )
+  expect_identical(
+    col_lengths(structure(list(a = 1:2), class = c("foo", "list"))),
+    c(a = 2L)
+  )
+
+  # Many columns
+  x <- list(a = 1:2, b = 3:4, c = 5:6, d = 7:8, e = 9:10)
+  sizes <- c(a = 2L, b = 2L, c = 2L, d = 2L, e = 2L)
+  expect_identical(col_lengths(as_tibble(x)), sizes)
+  expect_identical(col_lengths(vctrs::as_list_of(x)), sizes)
+  expect_identical(
+    col_lengths(structure(x, class = c("foo", "list"))),
+    sizes
+  )
+  expect_identical(
+    col_lengths(array(list(1, 1:2, 3, 4, 5, 6, 7, 8), c(2, 2, 2))),
+    c(1L, 2L, 1L, 1L, 1L, 1L, 1L, 1L)
+  )
+})
+
+test_that("col_lengths() fails for scalars and long vectors", {
+  expect_error(
+    col_lengths(list(a = 1, b = mean)),
+    "`x` must be a vector",
+    fixed = TRUE,
+    class = "vctrs_error_scalar_type"
+  )
+  expect_error(
+    col_lengths(list(a = 1, b = 2, c = 3, d = 4, e = mean)),
+    "`x` must be a vector",
+    fixed = TRUE,
+    class = "vctrs_error_scalar_type"
+  )
+
+  # Compact sequences and 64-bit lengths are needed
+  skip_if(getRversion() < "3.5.0")
+  skip_if(.Machine$sizeof.pointer < 8)
+  expect_error(col_lengths(list(a = 1:2^31)))
+  expect_error(col_lengths(list(a = 1:(2^32 + 1))))
+  expect_error(col_lengths(list(a = 1, b = 2, c = 3, d = 4, e = 1:2^31)))
+  expect_error(col_lengths(list(1, 2, 3, 4, 1:(2^32 + 1))))
+})
+
+test_that("col_lengths() doesn't call the length() method of the list", {
+  length_fails <- function(x) stop("length fails")
+  vctrs::s3_register("base::length", "tibble_list_length_fails", length_fails)
+  class <- c("tibble_list_length_fails", "list")
+
+  x <- structure(list(a = 1:2), class = class)
+  expect_identical(col_lengths(x), c(a = 2L))
+  x <- structure(list(a = 1, b = 1, c = 1, d = 1, e = 1), class = class)
+  expect_identical(col_lengths(x), c(a = 1L, b = 1L, c = 1L, d = 1L, e = 1L))
+})
+
+test_that("validate_tibble() doesn't call the length() method of columns", {
+  length_fails <- function(x) stop("length fails")
+  length_huge <- function(x) 2^33
+  length_recursive <- function(x) nrow(as_tibble(list(v = x)))
+  vctrs::s3_register("base::length", "tibble_length_fails", length_fails)
+  vctrs::s3_register("base::length", "tibble_length_huge", length_huge)
+  vctrs::s3_register(
+    "base::length",
+    "tibble_length_recursive",
+    length_recursive
+  )
+  classes <- paste0("tibble_length_", c("fails", "huge", "recursive"))
+
+  for (class in classes) {
+    col <- structure(1:2, class = class)
+    x <- new_tibble(list(a = col), nrow = 2)
+    expect_silent(validate_tibble(x))
+    x <- new_tibble(list(a = col, b = 1:2, c = 1:2, d = 1:2, e = col), nrow = 2)
+    expect_silent(validate_tibble(x))
+  }
+})
