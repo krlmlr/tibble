@@ -135,6 +135,10 @@ jobs:
 
     name: "Compare the platforms"
 
+    permissions:
+      contents: read
+      pull-requests: write # for the comment; a pull request from a fork gets a read-only token all the same
+
     steps:
       - uses: actions/checkout@v7
         with:
@@ -170,6 +174,32 @@ jobs:
         with:
           name: compare
           path: compare-out
+
+      # Always a new comment. For a pull request from a fork, bench-link.yaml posts a link instead.
+      - name: Post the results
+        if: >-
+          !cancelled()
+          && github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          {
+            echo "[Benchmark results]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT) for $SHA"
+            echo
+            # The table of all cases is only in the summary of the run.
+            if [ -f compare-out/compare.md ]; then
+              sed '/^### All cases/,$d' compare-out/compare.md
+            else
+              echo "The platforms could not be compared, see the run."
+            fi
+          } > "$RUNNER_TEMP/comment.md"
+          # Dependabot, for example, has a read-only token here.
+          gh api --silent -X POST "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -F body=@"$RUNNER_TEMP/comment.md" ||
+            echo "::warning::Cannot post the results on the pull request"
+        shell: bash
 
   coverage:
     runs-on: ubuntu-26.04
