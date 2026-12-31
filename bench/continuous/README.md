@@ -9,6 +9,8 @@ It compares up to three refs:
 
 For a pull request that is stacked on another one, `head / base` is its own effect, and `head / main` that of the stack so far.
 The reports are in the summary of the workflow run, in the job log, and in the artifacts.
+When a run completes, the workflow `bench-link` posts a new comment with a link to that summary on the pull request.
+It runs from the default branch, so a change to it takes effect only once it is merged.
 A change in speed never fails the job, but a case that errors on `head` or a process that dies or hangs does.
 
 ## Run locally

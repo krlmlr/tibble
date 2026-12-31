@@ -1,0 +1,58 @@
+# Posts a link to the results on the pull request when a benchmark run completes.
+#
+# SECURITY: `workflow_run` runs from the default branch with a token that can write,
+# also for pull requests from forks, whose own runs cannot comment.
+# A fork controls the run that starts this workflow, and what is in its fields and artifacts.
+# So there is no checkout and no artifact is read,
+# the fields reach the shell through the environment only,
+# and the comment holds nothing but a link made from numbers and the hash of the commit.
+# The pull request is found from the event.
+#
+# Each run gets a new comment, none is edited or deleted.
+on:
+  workflow_run:
+    workflows: ["bench"]
+    types: [completed]
+
+name: bench-link
+
+permissions: {}
+
+jobs:
+  link:
+    # Not for canceled and skipped runs, which have no results
+    if: >-
+      github.event.workflow_run.event == 'pull_request'
+      && contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+
+    name: "Link the results"
+
+    permissions:
+      pull-requests: write
+
+    steps:
+      # With the commit, so that a late run for an older one posts nothing
+      - name: Find the pull request
+        id: find-pr
+        uses: cynkra/cynkratemplate/.github/actions/commit-suggest-find-pr@main
+        with:
+          gh-token: ${{ github.token }}
+          head-branch: ${{ github.event.workflow_run.head_branch }}
+          head-owner: ${{ github.event.workflow_run.head_repository.owner.login }}
+          head-sha: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Post the link
+        if: steps.find-pr.outputs.pr_number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.find-pr.outputs.pr_number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN: ${{ github.event.workflow_run.id }}/attempts/${{ github.event.workflow_run.run_attempt }}
+        run: |
+          body="[Benchmark results]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN) for $SHA"
+          if [ "$CONCLUSION" = "failure" ]; then body="$body (the run failed)"; fi
+          gh api --silent -X POST "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$body"
+        shell: bash
