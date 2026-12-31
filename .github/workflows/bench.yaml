@@ -4,7 +4,8 @@
 on:
   pull_request:
     # No `branches` filter, so that a pull request that is stacked on the branch of another one runs too.
-    # A new base branch is the `edited` event: bench-new-base.yaml then runs this workflow again.
+    # A new base branch is the `edited` event: bench-new-base.yaml then runs this workflow again,
+    # except for a pull request from a fork, where the next push does.
     # A change of the description is the same event, and would start a run here that skips its jobs:
     # the pull request then shows that run instead of the one with the results.
     types: [opened, synchronize, reopened]

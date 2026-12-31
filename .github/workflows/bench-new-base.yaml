@@ -13,8 +13,10 @@ name: bench-new-base
 
 # Does not check out or run any code of the pull request.
 # For a pull request from a fork, the token is read-only, and the next push runs the benchmarks.
+# While a pull request has a merge conflict, GitHub starts no workflow, and the push that resolves it runs them.
 permissions:
   actions: write
+  pull-requests: read # for the current head
 
 jobs:
   rerun:
@@ -22,9 +24,13 @@ jobs:
       github.event.changes.base.ref.from != null
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     name: "Run the benchmarks again"
+
+    # Two changes in a row take turns, so that the last one counts
+    concurrency:
+      group: bench-new-base-${{ github.event.pull_request.number }}
 
     steps:
       - name: Repeat the last run
@@ -43,18 +49,32 @@ jobs:
               ] | max_by(.id) | .id // empty'
           )
           if [ -z "$id" ]; then
-            echo "::notice::No benchmarks have run for this commit, the next push runs them."
+            echo "::notice::No benchmarks have run for this commit, the next push that changes the code runs them."
             exit 0
           fi
 
-          if [ "$(gh api "$runs/$id" --jq .status)" != "completed" ]; then
-            # Fails if the run has completed in the meantime
-            gh api -X POST "$runs/$id/cancel" || true
-          fi
-          for i in $(seq 60); do
-            status=$(gh api "$runs/$id" --jq .status)
+          # Fails if the run has completed
+          gh api -X POST "$runs/$id/cancel" || true
+          status=""
+          for _ in $(seq 60); do
+            status=$(gh api "$runs/$id" --jq .status || true)
             if [ "$status" = "completed" ]; then break; fi
             sleep 5
           done
-          gh api -X POST "$runs/$id/rerun"
+          if [ "$status" != "completed" ]; then
+            echo "::error::The last run does not stop, run it again by hand: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
+            exit 1
+          fi
+
+          # Repeating the run of an older commit would cancel that of the newer one.
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .head.sha)
+          if [ "$head" != "$SHA" ]; then
+            echo "::notice::A newer commit was pushed, its own run uses the new base branch."
+            exit 0
+          fi
+          if ! gh api -X POST "$runs/$id/rerun"; then
+            echo "::error::GitHub does not repeat the run, for example because it is older than 30 days. The next push that changes the code runs the benchmarks."
+            exit 1
+          fi
           echo "Running $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id again"
+        shell: bash
